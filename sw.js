@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. Videos never pass through here.
-const CACHE = 'bjj-v1';
+const CACHE = 'bjj-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

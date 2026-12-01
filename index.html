@@ -85,6 +85,10 @@ a{color:inherit}
 .vbox{position:relative;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:16/9;border:1px solid var(--line)}
 .vbox video{width:100%;height:100%;display:block;background:#000}
 .vbox:fullscreen{border-radius:0;border:0;aspect-ratio:auto}
+body.fs{overflow:hidden}
+body.fs .vbox{position:fixed;inset:0;z-index:100;width:100vw;height:100vh;height:100dvh;border-radius:0;border:0;aspect-ratio:auto}
+body.fs .top{display:none}
+.fsb{position:absolute;top:10px;right:10px;z-index:6;width:52px;height:52px;border-radius:14px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:22px;display:grid;place-items:center}
 .tapz{position:absolute;top:0;bottom:70px;width:32%;z-index:2;touch-action:manipulation}
 .tapz.l{left:0}.tapz.r{right:0}
 .rip{position:absolute;top:0;bottom:0;width:32%;z-index:3;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .25s}
@@ -217,7 +221,11 @@ function saveProg() { ls.set('prog', P); }
 function saveNotes() { ls.set('notes', N); }
 function saveUI() { ls.set('ui', UI); }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-setSync('진도와 노트는 이 태블릿에 저장돼요');
+function noteErr(m) { UI.err = m; saveUI(); }
+function footer() {
+  const mode = savedDir ? `폴더: ${savedDir.name} (기억됨)` : connected() ? '폴더: 이번 실행에만 연결됨' : '폴더: 연결 안 됨';
+  setSync(`진도와 노트는 이 태블릿에 저장돼요 · ${mode}${UI.err ? ' · ' + UI.err : ''}`);
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePos(true); });
 
 // ---------- remembered folder (IndexedDB) ----------
@@ -300,32 +308,48 @@ async function useHandle(h, remember) {
     FILES.clear(); PATHS.clear(); folderName = h.name;
     ingest(out);
     savedDir = h;
-    if (remember) await idb.set('dir', h).catch(() => {});
+    if (remember) await idb.set('dir', h).then(() => { if (UI.err) { UI.err = ''; saveUI(); } }).catch(e => noteErr('save ' + (e && e.name)));
   } catch (e) { toastHome('폴더를 읽지 못했어요. 다시 골라 주세요.'); }
   scanning = false;
   afterPick();
 }
 async function reconnect() {
   if (!savedDir) return pickFolder();
+  if (scanning) return;
   try { if ((await savedDir.requestPermission({ mode: 'read' })) === 'granted') return useHandle(savedDir, false); } catch (e) {}
   pickFolder();
 }
+let needTap = false;
 (async () => {
   try {
-    const h = await idb.get('dir'); if (!h) return;
+    const h = await idb.get('dir'); if (!h) { footer(); return; }
     savedDir = h;
-    if ((await h.queryPermission({ mode: 'read' })) === 'granted') await useHandle(h, false); else if (!cur) render();
-  } catch (e) {}
+    if ((await h.queryPermission({ mode: 'read' })) === 'granted') await useHandle(h, false);
+    else { needTap = true; if (!cur) render(); footer(); }
+  } catch (e) { noteErr('load ' + (e && e.name)); footer(); }
 })();
+// Android Chrome forgets folder permission between launches; the first tap anywhere asks again in one step.
+document.addEventListener('click', e => {
+  if (!needTap || !savedDir || scanning) return;
+  if (e.target.closest('[data-act=dir],[data-act=files],#inst')) return;
+  needTap = false;
+  scanning = true; connStatus();
+  if (e.target.closest('[data-act=again]')) e.stopPropagation();
+  savedDir.requestPermission({ mode: 'read' }).then(r => {
+    scanning = false;
+    if (r === 'granted') useHandle(savedDir, false);
+    else { needTap = true; toastHome('폴더 접근을 허용해야 영상을 볼 수 있어요.'); if (!cur) render(); else connStatus(); }
+  }).catch(err => { scanning = false; needTap = true; noteErr('perm ' + (err && err.name)); if (!cur) render(); });
+}, true);
 function afterPick() {
-  const n = connStatus();
+  const n = connStatus(); footer();
   toastHome(n ? '' : '영상 파일을 찾지 못했어요. 주짓수 영상들이 들어 있는 폴더를 골라 주세요.');
-  if (cur) { const l = cur.l; openCourse(l.c, l.i, false); } else render();
+  if (cur) { const l = cur.l; openCourse(l.c, l.i, n > 0); } else render();
 }
 async function pickFolder() {
   if (window.showDirectoryPicker) {
-    try { const h = await showDirectoryPicker({ id: 'bjj', mode: 'read' }); return useHandle(h, true); }
-    catch (e) { if (e && e.name === 'AbortError') return; }
+    try { const h = await showDirectoryPicker(); return useHandle(h, true); }
+    catch (e) { if (e && e.name === 'AbortError') return; noteErr('picker ' + (e && e.name)); }
   }
   $('pickDir').click();
 }
@@ -350,8 +374,8 @@ function linkCard() {
       <div class="acts"><button class="ghost" data-act="dir">다른 폴더</button></div></div>`;
   }
   if (scanning) return `<div class="link"><div><h2>폴더 읽는 중…</h2><p>영상 목록을 맞춰 보고 있어요.</p></div></div>`;
-  if (savedDir) return `<div class="link"><div><h2>지난번 폴더 다시 열기</h2>
-    <p>${esc(savedDir.name)} 폴더를 다시 읽으려면 한 번 허용해 주세요.</p>
+  if (savedDir) return `<div class="link"><div><h2>${esc(savedDir.name)} 폴더를 기억하고 있어요</h2>
+    <p>아무 강의나 누르면 바로 다시 연결돼요. 허용 창이 뜨면 한 번만 눌러 주세요.</p>
     ${homeMsg ? `<p style="color:var(--attack);margin-top:6px">${esc(homeMsg)}</p>` : ''}</div>
     <div class="acts"><button class="big" data-act="again">다시 열기</button><button class="ghost" data-act="dir">다른 폴더</button></div></div>`;
   return `<div class="link"><div><h2>영상 폴더를 연결해 주세요</h2>
@@ -451,6 +475,7 @@ function setDone(l, done) {
 
 // ---------- player ----------
 function leavePlayer() {
+  if (isFS()) applyFS(false);
   if (!cur) return;
   savePos(true);
   cur.v.pause(); cur.v.removeAttribute('src'); cur.v.load();
@@ -469,6 +494,7 @@ function openCourse(c, i, play) {
     <div class="vbox" id="vbox"><video id="vid" controls playsinline preload="metadata" controlslist="nofullscreen"></video>
       <div class="tapz l" data-dir="-1"></div><div class="tapz r" data-dir="1"></div>
       <div class="rip l" id="ripl"><span></span></div><div class="rip r" id="ripr"><span></span></div>
+      <button class="fsb" id="fsb" aria-label="전체화면">⛶</button>
       <div class="veil" id="veil" hidden></div><div class="toast" id="toast"></div></div>
     <div class="lh"><div><div class="eb" id="eb"></div><h1 id="lt"></h1></div>
       <div class="nav"><button class="btn" id="prev">◀ 이전</button><button class="btn" id="done">✓ 완료</button><button class="btn pri" id="next">다음 ▶</button></div></div>
@@ -522,6 +548,7 @@ function openCourse(c, i, play) {
   $('b10').onclick = () => jump(-1);
   $('f10').onclick = () => jump(1);
   $('fs').onclick = fullscreen;
+  $('fsb').onclick = fullscreen;
   app.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(+b.dataset.rate));
   $('setA').onclick = setA; $('setB').onclick = setB; $('clrAB').onclick = () => clearAB(false);
   $('auto').onchange = e => { UI.auto = e.target.checked; saveUI(); };
@@ -571,7 +598,8 @@ function loadLesson(i, play) {
   }
   else {
     v.removeAttribute('src'); v.load();
-    veil(connected() ? '연결한 폴더에 이 강의 파일이 없어요.' : savedDir ? '지난번 폴더를 다시 열어 주세요.' : '영상을 보려면 태블릿의 주짓수 영상 폴더를 연결해 주세요.', !connected());
+    if (scanning || (needTap && savedDir)) veil('폴더를 다시 여는 중…', false);
+    else veil(connected() ? '연결한 폴더에 이 강의 파일이 없어요.' : savedDir ? '지난번 폴더를 다시 열어 주세요.' : '영상을 보려면 태블릿의 주짓수 영상 폴더를 연결해 주세요.', !connected());
   }
   v.defaultPlaybackRate = UI.rate || 1;
   $('eb').textContent = `VOLUME ${l.v} · ${l.n}강`;
@@ -621,12 +649,26 @@ function setA() { cur.ab = { a: cur.v.currentTime, b: null }; showAB(); toast('A
 function setB() { const t = cur.v.currentTime; if (cur.ab.a == null || t <= cur.ab.a + 0.3) { toast('먼저 A 지점을 정해 주세요'); return; } cur.ab.b = t; cur.v.currentTime = cur.ab.a; showAB(); toast('구간 반복 시작'); }
 function clearAB(silent) { if (!cur) return; const had = cur.ab.a != null; cur.ab = { a: null, b: null }; showAB(); if (had && !silent) toast('구간 반복 해제'); }
 function showAB() { const { a, b } = cur.ab; $('abi').textContent = a == null ? '' : b == null ? `A ${fmt(a)} → B ?` : `${fmt(a)} ↔ ${fmt(b)} 반복`; $('setA').classList.toggle('on', a != null); $('setB').classList.toggle('on', b != null); }
-function fullscreen() {
-  const box = $('vbox');
-  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
-  (box.requestFullscreen ? box.requestFullscreen() : Promise.reject()).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} })
-    .catch(() => { (cur.v.requestFullscreen ? cur.v.requestFullscreen() : Promise.reject()).catch(() => toast('이 화면에서는 전체화면을 쓸 수 없어요')); });
+function isFS() { return document.body.classList.contains('fs'); }
+function applyFS(on) {
+  document.body.classList.toggle('fs', on);
+  if ($('fsb')) $('fsb').textContent = on ? '✕' : '⛶';
+  if ($('fs')) $('fs').textContent = on ? '✕ 전체화면 끝' : '⛶ 전체화면';
+  if (on) {
+    const lock = () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock, lock); else lock();
+  } else {
+    try { screen.orientation.unlock(); } catch (e) {}
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
 }
+function fullscreen() {
+  if (isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); return; }
+  history.pushState({ course: 1, fs: 1 }, '');
+  applyFS(true);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); } });
 let toastT;
 function toast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
 
@@ -641,7 +683,7 @@ document.addEventListener('keydown', e => {
   if (map[k] && map[k]() !== false) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 
-window.addEventListener('popstate', () => { if (cur) { leavePlayer(); view = { view: 'home' }; render(); window.scrollTo(0, 0); } });
+window.addEventListener('popstate', () => { if (isFS()) { applyFS(false); return; } if (cur) { leavePlayer(); view = { view: 'home' }; render(); window.scrollTo(0, 0); } });
 let instEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; $('inst').hidden = false; });
 window.addEventListener('appinstalled', () => { $('inst').hidden = true; });
