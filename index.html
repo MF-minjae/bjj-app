@@ -224,7 +224,7 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 function noteErr(m) { UI.err = m; saveUI(); }
 function footer() {
   const mode = savedDir ? `폴더: ${savedDir.name} (기억됨)` : connected() ? '폴더: 이번 실행에만 연결됨' : '폴더: 연결 안 됨';
-  setSync(`v3 · 진도와 노트는 이 태블릿에 저장돼요 · ${mode}${UI.err ? ' · ' + UI.err : ''}`);
+  setSync(`v4 · 진도와 노트는 이 태블릿에 저장돼요 · ${mode}${UI.err ? ' · ' + UI.err : ''}`);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePos(true); });
 
@@ -491,10 +491,9 @@ function openCourse(c, i, play) {
   const vols = [...new Set(c.lessons.map(l => l.v))];
   app.innerHTML = `<div class="wrap"><div class="player"><main>
     <button class="back" id="back">← ${S.ko} 목록</button>
-    <div class="vbox" id="vbox"><video id="vid" controls playsinline preload="metadata" controlslist="nofullscreen"></video>
+    <div class="vbox" id="vbox"><video id="vid" controls playsinline preload="metadata"></video>
       <div class="tapz l" data-dir="-1"></div><div class="tapz r" data-dir="1"></div>
       <div class="rip l" id="ripl"><span></span></div><div class="rip r" id="ripr"><span></span></div>
-      <button class="fsb" id="fsb" aria-label="전체화면">⛶</button>
       <div class="veil" id="veil" hidden></div><div class="toast" id="toast"></div></div>
     <div class="lh"><div><div class="eb" id="eb"></div><h1 id="lt"></h1></div>
       <div class="nav"><button class="btn" id="prev">◀ 이전</button><button class="btn" id="done">✓ 완료</button><button class="btn pri" id="next">다음 ▶</button></div></div>
@@ -548,7 +547,6 @@ function openCourse(c, i, play) {
   $('b10').onclick = () => jump(-1);
   $('f10').onclick = () => jump(1);
   $('fs').onclick = () => fullscreen(true);
-  $('fsb').onclick = () => fullscreen(true);
   app.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(+b.dataset.rate));
   $('setA').onclick = setA; $('setB').onclick = setB; $('clrAB').onclick = () => clearAB(false);
   $('auto').onchange = e => { UI.auto = e.target.checked; saveUI(); };
@@ -675,7 +673,24 @@ landMQ.addEventListener('change', e => {
   if (e.matches && !cur.v.paused && !isFS()) fullscreen(false);
   else if (!e.matches && isFS()) fullscreen();
 });
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); } });
+// The fullscreen button in the video's own control bar: hand fullscreen over to the player box
+// so double-tap seeking and the on-screen notices keep working there.
+let leavingFS = false;
+document.addEventListener('fullscreenchange', () => {
+  const f = document.fullscreenElement;
+  if (leavingFS && f) { document.exitFullscreen().catch(() => {}); return; }   // unwind every fullscreen layer
+  leavingFS = false;
+  if (cur && f === cur.v) {
+    if (isFS()) { leavingFS = true; document.exitFullscreen().catch(() => {}); return; }   // pressed again: leave fullscreen
+    history.pushState({ course: 1, fs: 1 }, '');
+    document.body.classList.add('fs');
+    if ($('fs')) $('fs').textContent = '✕ 전체화면 끝';
+    $('vbox').requestFullscreen({ navigationUI: 'hide' })
+      .then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, () => {});
+    return;
+  }
+  if (!f && isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); }
+});
 let toastT;
 function toast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
 
