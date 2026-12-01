@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0f13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>주짓수 강의실</title>
+<style>
+/* VOICE: a quiet training room — dark mat, three belt-stripe colours, nothing loud
+   IDEA: a gym's video library on the tablet propped against the wall
+   PICTURE: the player itself; on home, the three section tiles as the gym's three walls
+   COLOUR and TYPE: charcoal mat, blue guard, orange attack, green defense; system Korean sans
+   LAYOUT: landscape = player left, lesson list right; portrait/phone = stacked */
+:root{color-scheme:dark;--bg:#0d0f13;--panel:#151820;--panel2:#1c2029;--line:#262b37;--line2:#343a49;
+  --text:#eceef2;--muted:#9aa1b0;--dim:#6b7282;--guard:#5b8cff;--attack:#ff6a3d;--defense:#2fc28e;--acc:var(--guard);--r:16px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/1.5 Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(3vw,14px)}
+[hidden]{display:none!important}
+
+.top{position:sticky;top:0;z-index:20;background:rgba(13,15,19,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;white-space:nowrap;background:none;border:0;padding:0;height:44px}
+.belt{width:30px;height:12px;border-radius:3px;background:linear-gradient(90deg,var(--guard) 0 33%,var(--attack) 33% 66%,var(--defense) 66%)}
+.search{flex:1;max-width:420px;margin-left:auto}
+.search input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);padding:0 14px;font:inherit;font-size:16px;outline:none}
+.search input:focus{border-color:var(--muted)}
+.conn{flex:none;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-size:14px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.conn i{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.conn.on i{background:var(--defense)}
+
+/* connect card */
+.link{margin:22px 0 6px;padding:22px;border-radius:var(--r);border:1px dashed var(--line2);background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:center}
+.link h2{margin:0 0 4px;font-size:21px}
+.link p{margin:0;color:var(--muted);font-size:14.5px}
+.link .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.link.ok{border-style:solid;padding:14px 18px}
+.link.ok h2{font-size:16px}
+.big{height:52px;padding:0 22px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16px}
+.ghost{height:52px;padding:0 18px;border-radius:14px;border:1px solid var(--line2);background:transparent;font-weight:600;font-size:15px}
+.ok .big,.ok .ghost{height:44px;font-size:14px}
+
+.cont{display:flex;align-items:center;gap:16px;margin:16px 0 0;padding:14px 16px;border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--c) 22%,var(--panel)),var(--panel) 65%);width:100%;text-align:left}
+.cont .pl{flex:none;width:48px;height:48px;border-radius:50%;background:var(--c);display:grid;place-items:center}
+.cont .k{font-size:12.5px;color:var(--muted);font-weight:600}
+.cont .t{font-weight:700;font-size:16px}
+
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 20px}
+.tab{position:relative;padding:16px 18px 14px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);text-align:left;overflow:hidden}
+.tab.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--panel))}
+.tab .en{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--c)}
+.tab .ko{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:2px 0 4px}
+.tab .meta{font-size:13px;color:var(--muted)}
+.tab .bar{margin-top:10px}
+.shead2{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.shead2 p{margin:0;color:var(--muted);font-size:14.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line2);background:transparent;font-size:14px;color:var(--muted)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding-bottom:60px}
+.card{display:flex;flex-direction:column;text-align:left;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);padding:16px 16px 14px}
+.card:active{background:var(--panel2)}
+.card .tag{align-self:flex-start;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);margin-bottom:8px}
+.card .inst{font-size:13px;color:var(--muted);font-weight:600}
+.card h3{margin:0 0 6px;font-size:20px;letter-spacing:-.02em;line-height:1.25}
+.card .bl{color:var(--muted);font-size:13.5px;margin:0 0 12px;flex:1}
+.card .meta{font-size:12.5px;color:var(--dim);margin-bottom:8px}
+.card .nx{font-size:13px;color:var(--muted);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .nx b{color:var(--text);font-weight:600}
+.done-badge{color:var(--defense);font-weight:700}
+.bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.pct{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-top:5px}
+
+/* player */
+.player{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:14px 0 40px;align-items:start}
+.back{height:44px;padding:0 6px;border:0;background:none;color:var(--muted);font-size:14.5px;font-weight:600;margin-bottom:6px}
+.vbox{position:relative;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:16/9;border:1px solid var(--line)}
+.vbox video{width:100%;height:100%;display:block;background:#000}
+.vbox:fullscreen{border-radius:0;border:0;aspect-ratio:auto}
+.tapz{position:absolute;top:0;bottom:70px;width:32%;z-index:2;touch-action:manipulation}
+.tapz.l{left:0}.tapz.r{right:0}
+.rip{position:absolute;top:0;bottom:0;width:32%;z-index:3;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .25s}
+.rip.l{left:0;background:radial-gradient(circle at 0 50%,rgba(255,255,255,.16),transparent 70%)}
+.rip.r{right:0;background:radial-gradient(circle at 100% 50%,rgba(255,255,255,.16),transparent 70%)}
+.rip.show{opacity:1}
+.rip span{font-weight:800;font-size:18px;text-shadow:0 1px 6px #000}
+.veil{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;padding:24px;background:#000;color:var(--muted)}
+.veil .big{margin-top:14px}
+.toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:5;padding:8px 14px;border-radius:10px;background:rgba(0,0,0,.75);font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:14px 0 12px;flex-wrap:wrap}
+.eb{font-size:12.5px;font-weight:700;color:var(--acc)}
+.lh h1{margin:2px 0 0;font-size:22px;letter-spacing:-.02em;line-height:1.25}
+.nav{display:flex;gap:8px}
+.btn{height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-size:14.5px;font-weight:600;white-space:nowrap}
+.btn:disabled{opacity:.35}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dn{background:color-mix(in srgb,var(--defense) 18%,var(--panel));border-color:var(--defense);color:var(--defense)}
+.tools{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:12px 14px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.tg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lbl{font-size:12.5px;color:var(--dim);font-weight:700;margin-right:2px}
+.sb{height:44px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:transparent;font-size:14px;color:var(--muted)}
+.sb.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.sb.wide{padding:0 14px;font-weight:700;color:var(--text)}
+.abi{font-size:13px;color:var(--acc);font-weight:600}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-height:44px}
+.sw input{accent-color:var(--acc);width:20px;height:20px}
+.notes{margin-top:12px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.notes .nh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+.notes textarea{width:100%;min-height:110px;resize:vertical;border:0;outline:none;background:transparent;color:var(--text);padding:12px 14px;font:inherit;font-size:16px;line-height:1.6}
+.hint{font-size:13px;color:var(--dim);margin-top:10px}
+
+.side{position:sticky;top:78px;max-height:calc(100vh - 92px);display:flex;flex-direction:column;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.sh{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.sh .inst{font-size:12.5px;color:var(--muted);font-weight:600}
+.sh h2{margin:0 0 8px;font-size:18px}
+.list{overflow-y:auto;overscroll-behavior:contain;padding:4px 0 10px}
+.vol{position:sticky;top:0;z-index:1;background:var(--panel);padding:10px 16px 6px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--dim);display:flex;justify-content:space-between}
+.li{position:relative;display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:50px;padding:6px 14px;border:0;background:none;text-align:left;font-size:14.5px;color:var(--muted)}
+.li.cur{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--text)}
+.li.cur::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)}
+.li.miss{opacity:.4}
+.chk{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:13px;color:transparent}
+.li.done .chk{background:var(--defense);border-color:var(--defense);color:#0d0f13;font-weight:900}
+.num{font:600 12px ui-monospace,monospace;color:var(--dim)}
+.tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt .nt{color:var(--acc);margin-left:5px;font-size:12px}
+.du{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.pb{position:absolute;left:78px;right:14px;bottom:4px;height:2px;border-radius:2px;background:var(--line)}
+.pb i{display:block;height:100%;background:var(--acc)}
+.li.done .pb{display:none}
+
+.sr{padding:20px 0 60px}
+.sr h2{font-size:20px;margin:0 0 2px}
+.sr .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grp{margin-bottom:14px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.gh{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.gh span{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
+mark{background:color-mix(in srgb,var(--acc) 35%,transparent);color:inherit;border-radius:3px}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+.sync{font-size:12px;color:var(--dim);text-align:center;padding:0 0 30px}
+
+@media (max-width:1000px){
+  .player{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;max-height:none}
+  .list{max-height:62vh}
+}
+@media (max-width:640px){
+  .tabs{grid-template-columns:minmax(0,1fr)}
+  .link{grid-template-columns:minmax(0,1fr)}
+  .link .acts{justify-content:flex-start}
+  .top .wrap{gap:8px}
+  .brand span.t{display:none}
+  .conn b{display:none}
+}
+@media (prefers-reduced-motion:reduce){.rip,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <button class="brand" id="home"><span class="belt"></span><span class="t">주짓수 강의실</span></button>
+  <label class="search"><input id="q" type="search" placeholder="기술 검색 (triangle, knee cut…)" autocomplete="off" enterkeyhint="search"></label>
+  <button class="conn" id="inst" hidden>앱 설치</button>
+  <button class="conn" id="connBtn"><i></i><b id="connTxt">폴더 연결</b></button>
+</div></header>
+<input type="file" id="pickDir" webkitdirectory multiple hidden>
+<input type="file" id="pickFiles" accept="video/*,.mp4" multiple hidden>
+<div id="app"></div>
+<div class="sync" id="sync"></div>
+
+<script type="application/json" id="data">[{"id":"6795864965218","title":"Octopus Guard","instructor":"Craig Jones","section":"guard","tag":null,"blurb":"하프가드 하단에서 크로스페이스·스텝오버를 이기고, 높이 싸움에서 스윕과 스크램블로 연결","lessons":[[1,1,"Intro",144],[1,2,"Beat The Crossface",316],[1,3,"Beat The Step Over",237],[1,4,"Win The Height Battle",265],[1,5,"Encourage The Scramble",311],[1,6,"Where From",299],[2,1,"Ko Soto Sweep",342],[2,2,"Ko Soto Hip Bump",319],[2,3,"Height Scramble",169],[2,4,"Butterfly Sweep",412],[2,5,"Butterfly Option 2",230],[2,6,"Butterfly Bolo",381],[3,1,"Octopus Buggy",340],[3,2,"Buggy Darce",207],[3,3,"Digging Out Of A Hole",251],[3,4,"Octopus To Front Head",149],[3,5,"Oklahoma Drill",210],[3,6,"Rolling Footage",519]]},{"id":"751287631970","title":"Z-Guard","instructor":"Craig Jones","section":"guard","tag":null,"blurb":"Z가드에서 RDLR·언더훅 DLR·X가드로 이어지는 스윕, 힐훅, 백테이크","lessons":[[1,1,"Baiting Opponent Into Z Guard",390],[1,2,"Controlling The Z Guard",471],[1,3,"Triangle From Z Guard",479],[1,4,"Countering The Weave Pass",254],[1,5,"One Arm Guillotine",386],[1,6,"Omoplata",323],[1,7,"Overhook Armbar",373],[2,1,"Reverse De La Riva Basics",477],[2,2,"2 Standing Sweeps From Reverse De La Riva",305],[2,3,"No Gi Inversion Mini Course",590],[2,4,"Standing Heel Hook Setups",256],[2,5,"Reverse De La Riva Scissor Heel Hook",229],[2,6,"Reverse De La Riva To 50/50",459],[3,1,"Underhook De La Riva Control",419],[3,2,"Basic Underhook De La Riva Sweep",244],[3,3,"Underhook De La Riva To Single Leg X",282],[3,4,"X Guard Entrance",454],[3,5,"Reverse X Heel Hook And Back Take",582],[3,6,"Underhook De La Riva To Berimbolo",293]]},{"id":"4362798301282","title":"Butterfly Guard","instructor":"Marcelo Garcia","section":"guard","tag":null,"blurb":"버터플라이 가드의 컨트롤과 스윕, 공격 연결","lessons":[[1,1,"Introduction",191],[1,2,"Hand & Foot Position",276],[1,3,"Maintaining Butterfly Posture",349],[1,4,"Elbow Positioning",239],[1,5,"Butterfly Sweep Process",572],[1,6,"Shoot & Reshoot",270],[1,7,"Far Side Sweep To Counter Underhook Pass",351],[1,8,"2-On-1 Sweep",332],[1,9,"Kick Spin Backtake",267],[2,1,"The Blast",303],[2,2,"The Importance Of Elbow Control",333],[2,3,"Reverse Arm Lock",390],[2,4,"Marcelotine",437],[2,5,"Butterfly Sweep From Double Tricep Grip",160],[2,6,"Double Overhook Controlling The Hands",333],[2,7,"Leg Kick Butterfly Sweep",267],[2,8,"Extended Leg Kick",239],[2,9,"Leg Kick Sweep W: Collar Tie",224],[2,10,"Double Underhook-Knee Kick Sweep",276],[2,11,"The Redirection Sweep",262],[2,12,"Double Overhook Rocker Sweep",248],[3,1,"Concepts Of Closing The Distance",247],[3,2,"Defensive Stall",298],[3,3,"Using Elbow Control To Improve Position",285],[3,4,"Breaking Posture To Get Underhooks",290],[3,5,"Push To Create A Reaction And Cause An Opening",393],[3,6,"Quick 1, 2, Sweep!",339],[3,7,"Shoulder Clamp Sweep",385],[3,8,"Shoulder Clamp Sweep When Opponent Tripods",214],[4,1,"Salvage Sweep",422],[4,2,"Salvage Turn",364],[4,3,"Fighting Against A Standing Opponent",331],[4,4,"Shin To Shin Against A Standing Opponent",368],[4,5,"Keeping Position When An Opponent Pressures",380],[4,6,"Double Leg From Seated Position",254],[4,7,"Guard Pull To Butterfly Sweep",280],[4,8,"Double Wrist Pull To Double",442],[4,9,"Wrap-Up",449]]},{"id":"6769564581986","title":"False Reap","instructor":"Craig Jones","section":"guard","tag":null,"blurb":"폴스 립 포지션에서 니바·레그락 진입, 레슬업, 니컷 대응","lessons":[[1,1,"Introduction",319],[1,2,"Counter Wedge",333],[1,3,"Sticking",170],[1,4,"Helps Expose Heel",160],[1,5,"Don't Get Squashed",150],[1,6,"Knee Bars And Wrestling",200],[2,1,"Order Of Operations",421],[2,2,"Pendejo",554],[2,3,"Wrestle Up",202],[2,4,"Keenan",241],[3,1,"Knee Shield Push",466],[3,2,"Baiting The Knee Cut",230],[3,3,"Inside Arm Control",443],[3,4,"Inside",192],[3,5,"Butt To Floor",343],[4,1,"Kani Basami",400],[4,2,"Invert",357],[4,3,"Basic Wrestle Up",250],[4,4,"Leg Shelf",274],[4,5,"Knee Bar Drill",230],[4,6,"Knee Bar Setup",316],[4,7,"Concession",405],[4,8,"The Falsanari",227],[4,9,"False Reap Assimilation",356]]},{"id":"6632784330850","title":"Wrestle Up","instructor":"Nicky Ryan","section":"guard","tag":null,"blurb":"하단 가드에서 싱글·더블·앵클픽으로 일어나 테이크다운까지","lessons":[[1,1,"Introduction",151],[1,2,"Introduction To Leg Orientation & Timing A Step",113],[1,3,"Leg Orientations",149],[1,4,"Timing A Step",45],[1,5,"Pushing And Pulling",52],[1,6,"Introduction",38],[1,7,"Lock Double 1",236],[1,8,"Successful Double Kouchi",345],[1,9,"Failed Double Kouchi: Ankle Double",121],[1,10,"Failed Double Kouchi: Single Leg",204],[1,11,"Failed Double Kouchi: Lock Double",194],[1,12,"Arm Drag To The Back",135],[1,13,"Low Double",126],[1,14,"Low Double Leg",161],[1,15,"Sweep Single",211],[1,16,"Snatch Single",270],[1,17,"Fake Outside Snatch Inside",160],[1,18,"Leaping Double Kouchi",218],[1,19,"Outside Snatch To Double",124],[1,20,"Timing The Crescent Step",146],[1,21,"Timing The High Step",91],[2,1,"Addressing A Common Misconception",68],[2,2,"Forcing The Sprawled Out Single",1],[2,3,"Ankle Pick",343],[2,4,"Snap Down Go-behind",164],[2,5,"Front Head Ankle Pick",112],[2,6,"Collar Tie Ankle Pick",104],[2,7,"Failed Ankle Pick To Double",113],[2,8,"Elbow Pass Double",131],[2,9,"Failed Elbow Pass Double To Single",269],[2,10,"Failed Single To Peek Out",323],[2,11,"Sweep Single",135],[2,12,"Body Lock Elevation",155],[2,13,"Body Lock Go Behind",183],[2,14,"Underhook Back Take",191],[2,15,"Knee Tap Finish",182],[2,16,"Pinch Headlock Go Behind",214],[2,17,"Sumi Gaeshi Go Behind",136],[2,18,"Step Over Go Behind",148],[2,19,"Uchi Mata Finish",267],[2,20,"Harai Goshi Finish",162],[2,21,"Stab Step Ankle Pick",202],[3,1,"Addressing Misconceptions",65],[3,2,"The GSP Double",174],[3,3,"Body Lock Transfer",129],[3,4,"Knee Sweep Finish",93],[3,5,"Low Double Leg",149],[3,6,"Outside De La Riva Single",162],[3,7,"2 on 1 Double",227],[3,8,"Front Pommel Double (Dante Leon Match)",197],[3,9,"Tripod Double",139],[3,10,"RDLR Low Double",118],[3,11,"RDLR Single",157],[3,12,"RDLR Double",155],[3,13,"RDLR Sweep Single",169],[3,14,"Sit Up Double",124],[3,15,"Flanked Sit Up Double",170],[3,16,"Flanked Low Double",147],[3,17,"Low Double To Sweep Single",137],[3,18,"Flanked Sweep Single",142],[3,19,"Knee On Belly Sweep Single",177],[3,20,"High Single Leg Finish",203],[3,21,"High Single Throw By Finish",191],[3,22,"Pass Off Double Leg",238],[3,23,"Head Pommel Finish",279]]},{"id":"6635388534882","title":"Guard Passing (No-Gi)","instructor":"John Danaher","section":"attack","tag":"가드 패스","blurb":"패스의 원리부터 클로즈드 가드 오픈, 토레안도·힙앤니 포스트 시리즈까지","lessons":[[1,1,"Introduction",396],[1,2,"The Central Problem Of Guard Passing",367],[1,3,"Four Conceptual Solutions: The Push Pull Asymmetry",415],[1,4,"The Push/Curl Asymmetry",276],[1,5,"The Flexion/Extension Asymmetry",200],[1,6,"Leg Vs Leg Passing",144],[1,7,"The Four Scenarios You Must Be Effective In",168],[1,8,"Five Key Insights That Make A Real Difference To Your Passing Performance - The Three Nemesis Of Guard Passing",722],[1,9,"Penetrating To The Torso",426],[1,10,"Completing A Pass: Hips First/Head Second Principle",453],[1,11,"Be Ready To Take The Back At All Times",779],[1,12,"The Foundation Of All Guard Play: Control Resides Between The Knees",619],[2,1,"Opening A Closed Guard - Negation First",796],[2,2,"Opening A Closed Guard: Squad Philosophy",592],[2,3,"Analysis Of The Squad Philosophy",461],[2,4,"The 3 Best Ways To Open A Closed Guard Nogi - The Reach Back Method",334],[2,5,"Two On One Knee Method",236],[2,6,"Knee Post",483],[2,7,"Dealing With Lower Body Grips: Double Outside Grips",662],[2,8,"Dealing With Lower Body Grips Part 2",409],[2,9,"Dealing With Lower Body Grips: Single Inside Grip",696],[2,10,"Opening A Closed Guard: Putting It All Together",261],[3,1,"Passing A Supine Guard - Toreando Pass Series - Footwork Skills",89],[3,2,"Crescent Step",94],[3,3,"Side Step",70],[3,4,"Cross Step",151],[3,5,"Front Step",107],[3,6,"Back Step",79],[3,7,"Jab Step",105],[3,8,"Fake Step",89],[3,9,"Putting It All Together",64],[3,10,"The First Stage Of Toreando Passing: Approaching Your Opponent - Reading Your Opponents Body",353],[3,11,"Getting A Strong Start In Toreando Passing: Grip Asymmetry",562],[3,12,"Essential Grip Fighting - Double Down V Grips",167],[3,13,"Double Sole Grip",142],[3,14,"Double Up V Grip",209],[3,15,"Knee And Shin",188],[3,16,"Inside Knee Post",163],[3,17,"Inverted V Grip",166],[3,18,"Inverted Cross Grip",116],[3,19,"Two On One Knee And Ankle",156],[3,20,"The King Of All Nogi Toreando Passing Positons: The Hip & Knee Post",488],[3,21,"The Queen Of All Nogi Toreando Passing Positions: Toes To Mat (Aka The Plow)",208],[3,22,"Getting Down To Business With Toreando Passing - Toreando Throw By",335],[3,23,"Misdirectional Throw By",146],[3,24,"Toreando Throw By To A Hip & Knee Post",132],[3,25,"Toreando Throw By To Toes To Floor",266],[3,26,"Toreando Throw By To Leg Drag",227],[4,1,"Hip & Knee Post Series - Running The Circle",511],[4,2,"Running The Circle Part 2",299],[4,3,"Step Back Knee Cut",407],[4,4,"Step Back Inside Knee",409],[4,5,"Spinning Toreando - Mechanics",272],[4,6,"Tight Waist Finish",273],[4,7,"Hip Block Method",191],[4,8,"Hip Block Method Part 2",248],[4,9,"Reverse Grip Method",231],[4,10,"Spinning Toreando To The Back",227],[4,11,"Spinning Toreando To Leg Drag",459],[4,12,"Side To Side Pressure And Toreando Passing - Arm Swim",365],[4,13,"The Foot Step",470],[4,14,"Cross Shin Pin - Hip & Knee Post",325],[4,15,"Front Step/back Step",311],[4,16,"Overcoming The Problem Of Entanglement",358],[4,17,"The Relationship Between Toreando & Knee Cut",425],[5,1,"The Floating Leg Pommel Series - Why Pommel Passing",354],[5,2,"Getting To The Start Position",241],[5,3,"Inside Pommel Pass",304],[5,4,"Outside Pommel Pass",318],[5,5,"Cross Knee Pommel",151],[5,6,"Cross Foot Pommel",146],[5,7,"Front Pommel",158],[5,8,"Pommel To Knee Cut",395],[5,9,"Finishing A Pommel Pass: Alternate Method",202],[5,10,"Body Lock Guard Passing - Why Body Locks",316],[5,11,"Front Body Locks Vs Side Body Locks",133],[5,12,"Getting To A Front Body Lock - Creating Waist Exposure",456],[5,13,"Inside & Outside Penetration",455],[5,14,"Head Position & Pull",489],[5,15,"Arm Position/hand Grip",499],[5,16,"2 Philosophies Of Body Lock Guard Passing",543],[5,17,"The Hierarchy Of Body Lock Positions",450],[5,18,"The Two Most Important Body Lock Passing Methods: The Step Over Method",649],[5,19,"The Knee Drive Method",399],[6,1,"Passing With A Front Body Lock: Double Shin Method",348],[6,2,"Leg Scissor Method",497],[6,4,"Knee Cut Method",418],[6,5,"Kick Out Method",424],[6,6,"High Hip Scissor Method",608],[6,7,"High Hip Scissor From Double Shin",514],[6,9,"The Single Most Common Error In Body Lock Guard Passing And How To Avoid It",629],[6,10,"My Favorite Body Lock Passing Method: Lumbar Lock To High Lock",684],[6,11,"Countering A Forward Shift",373],[6,12,"The Relationship Between A Tight Waist And A Bodylock",639],[6,14,"Side Body Lock: Entering A Side Body Lock",520],[6,15,"Side Body Lock: Leg Riding",698],[6,16,"Passing With A Side Body Lock",437],[7,1,"Half Guard Passing - Why Half Guard Passing",515],[7,3,"Front Step/back Step Method",484],[7,4,"Entries Into Half Guard Passing - Tight Waist Entry",254],[7,5,"Body Lock Entry",228],[7,6,"Floating Leg Pommel Entry",132],[7,8,"Toes To Mat Entry",461],[7,9,"The Fundamental Start Position For Half Guard Passing",817],[7,10,"The Two King Knee Positions",394],[7,11,"The Four Step Half Guard Passing Sequence",572],[8,2,"Far Underhook & Head Block",396],[8,3,"Double Underhook Passing",542],[8,4,"Cross Face & Reverse Cross Face",576],[8,5,"Half Katagatame",285],[8,7,"Passing Half Butterfly Guard: Near Side Underhook: Grape Vine Method",399],[8,8,"Near Side Underhook: Hand Post Method",195],[8,9,"Near Side Underhook: Butterfly Hook Method",228],[8,10,"Cross Face Half Butterfly Guard Pass",359]]},{"id":"7500055609442","title":"Knee Cut","instructor":"John Danaher","section":"attack","tag":"가드 패스","blurb":"3단계 니컷 시스템: 시작 포지션, 대각 컨트롤, 베이스 회복","lessons":[[1,1,"Intro",221],[1,2,"The 3 Step Knee Cut System 1. Set an Advantageous Starting Position",746],[1,3,"2. Diagonal Control Through Underhook and Opposite Side Knee Penetration",449],[1,4,"3. Recovery To Base and Controlling the Outcome",674],[2,1,"The First Type of Knee Cut Passing You Must Master: Knee Cuts with Minimal Connection Collar and Underhook",315],[2,2,"Underhook and Post",330],[2,3,"Hand to Hand",191],[2,4,"Low Level Hip and Knee",225],[2,5,"Same Side Collar",240],[3,1,"Knee Cut Passing with Greater Connection Fighting Your Way to an Underhook Reactive Methods",734],[3,2,"Proactive Methods",870],[3,3,"Recap of What We've Seen So Far",497],[3,4,"Chest to Chest/Ear to Ear Knee Cuts Versus High Head and Post Knee Cuts",421],[4,1,"Combining Knee Cuts with Other Passes Knee Cut to Toreando",212],[4,2,"Toreando to Knee Cut",203],[4,3,"Knee Cut to North South Passing",373],[4,4,"Knee Cut Into 2 Handed Pass",322],[4,5,"Half Guard Passing to Knee Cut",629],[4,6,"Combining Knee Cuts with Sweeps",628],[4,7,"Timing Knee Cuts",274],[4,8,"Misdirectional Knee Cut",286],[4,9,"Body Lock Knee Cut",724],[4,10,"Passing Without Inside Foot Position",948],[5,1,"Special Topic: Headquarters Position and Knee Cut Passing Introduction to Headquarters Position",578],[5,2,"Clearing a Hand off Your Ankle",245],[5,3,"Controlling the Top Knee Position",949],[5,4,"First Attack From Headquarters: Knee Cut Pass",283],[5,5,"Second Attack from Headquarters: Smash Passing",450],[5,6,"Third Attack From Headquarters: Knee Hike Guard Pass",666],[5,7,"Fourth Attack From Headquarters: The Skip Step Pass",358],[6,1,"Knee Cut Passing From Split Squat Wrist Pass to Knee Cut",603],[6,2,"Two Handed Pass",242],[6,3,"What if We Cannot Get Underhook Control Knee Cut to Darce Strangle",589],[6,4,"Knee Cut to T Kimura",195]]},{"id":"4542441848930","title":"Guard Passing","instructor":"Marcelo Garcia","section":"attack","tag":"가드 패스","blurb":"마르셀로 가르시아의 가드 패스 시스템","lessons":[[1,1,"Introduction",269],[1,2,"Closed Guard Hand Fighting",332],[1,3,"Stand To Break The Closed Guard",378],[1,4,"Countering Double Ankle Control",516],[1,5,"Countering Waiter Sweep",202],[1,6,"Late Stage Defense To Waiter Sweep",368],[1,7,"Double Scoop Opening",186],[1,8,"Step On Biceps",326],[1,9,"Behind The Back Trap",378],[1,10,"Lift The Opponent To Open",220],[1,11,"Lift, Counter The Hug, Open",339],[1,12,"Lift, Cross Face Vs Double Under Clinch",299],[1,13,"Lift, Cross Face Vs Over Under Clinch",261],[2,1,"Leg Extraction And Passing Mindset",586],[2,2,"Anticipating Leg Entaglement",466],[2,3,"MG X Pass",392],[2,4,"X Pass Knee Cut",376],[2,5,"MG Baseball Slide Pass",421],[2,6,"Folding Pass Details",458],[2,7,"De La Riva Primary Response",305],[2,8,"Unwinding Deep De La Riva",284],[2,9,"Back Step De La Riva Pass With Underhook And Head Control.",448],[2,10,"Reverse Underhook De La Riva Pass",374],[2,11,"Near Underhook To Side Switch De La Riva Pass",194],[2,12,"Freeing The Ankle Details",114],[3,1,"Back Step Short Cut De La Riva Pass",227],[3,2,"Advanced Short Cut De La Riva Pass",183],[3,3,"Surprise Mount De La Riva Pass",285],[3,4,"Underhook Passing From 3/4 Mount",341],[3,5,"Pass To 3/4 Mount, Swing Leg Over, Clasp Hands To Pass",407],[3,6,"Pass To 3/4 Mount, Swing Leg Over, Underhook To Pass",368],[3,7,"Pass To 3/4 Mount, Push Head Down To Swing Leg Over",384],[3,8,"3/4 Mount, Pull Triceps To Swing Leg Over",371],[3,9,"Detail To Make Space To Swing The Leg Over The Head",119],[3,10,"Spin Towards Hips To Counter Back Take",357],[3,11,"Leg Trapped, Hop Knee Over The Head, Turn Towards Hips",386],[3,12,"Inverted Guard No Gi Passing Fundamentals",399],[3,13,"Inverted Guard, Leg Pin With Shin, Foot Outside, Pass",385],[3,14,"Inverted Guard, Leg Pin With Both Shins To Pass",273],[3,15,"Inverted Guard, Cross Step Leg Pin To Reverse Underhook Pass",254],[4,1,"Force Feet Inside, Leg Over Pass",237],[4,2,"Force Butterfly Guard Kneeling, Hand Stand Pass",230],[4,3,"Forcing Half-Guard, Then Passing Half-Guard",482],[4,4,"Double Under Pass Details For No Gi",386],[4,5,"Blocked Double Under Pass, Fly Around Head To Pass Far Side",254],[4,6,"Blocked Double Under Pass To Back Take",316],[4,7,"MG Half-Guard Pass Versus Sitting Guard",729],[4,8,"Spin Pass Versus Sitting Guard",347],[4,9,"Spin Pass Follow Up When Hand Is Cleared",268],[4,10,"Failed Spin Fast To MG Half-Guard Pass",265],[4,11,"Distance Closing Knee Cut Pass",297],[4,12,"Distance Closing Knee Cut To Opposite Side",317],[4,13,"Isolating One Leg To Half-Guard Pass",327],[4,14,"Closing",43]]},{"id":"4342514417762","title":"Guard Passing","instructor":"Matheus Diniz","section":"attack","tag":"가드 패스","blurb":"클로즈드 가드부터 오픈 가드까지 단계별 패스","lessons":[[1,1,"Introduction",40],[1,2,"Closed Guard Pass",284],[1,3,"Closed Guard Pass 2",501],[1,4,"Closed Guard Pass Against Double Ankle Sweep",573],[1,5,"Closed Guard Pass Against Scoop Grip",647],[2,1,"Passing Seated Guard",646],[2,2,"Passing Single Leg X",880],[2,3,"Passing Single Leg X Option 2",619],[3,1,"Passing Half Guard With Knee Shield",602],[3,2,"Passing Half Guard With Knee Shield Option 2",722],[3,3,"Passing Half Guard With Knee Shield Option 3",671],[3,4,"Passing Half Guard With Knee Shield Option 4",650],[4,1,"Passing Half Guard",699],[4,2,"Passing Half Guard Option 2",709],[4,3,"Passing Half Guard Option 3",643],[4,4,"Passing Open Guard",450],[4,5,"Closing",56]]},{"id":"767011192930","title":"Passing with Leg Locks","instructor":"Craig Jones","section":"attack","tag":"가드 패스","blurb":"니컷·스매시·레그 위브 패스와 하프가드 패스","lessons":[[1,1,"Passing Position",266],[1,2,"Knee Cut Variations",284],[1,3,"Smash Pass",478],[1,4,"Same Side Knee Cut Pass",421],[1,5,"Leg Weave Pass",204],[1,6,"Passing Half Guard",389]]},{"id":"4360047165538","title":"Leg Pin Passing","instructor":"Ruotolo","section":"attack","tag":"가드 패스","blurb":"레그 핀에서 레그 드래그·오버언더·X패스, 니바·다스로 연결","lessons":[[1,1,"Intro Engaging The Guard Concepts",340],[1,2,"Leg Pin To Leg Drag",380],[1,3,"Leg Pin To Step Through Pass",304],[1,4,"Leg Pin To Long Step",483],[1,5,"Leg Pin To Toe Hold",260],[1,6,"Leg Pin To Reverse Ankle Grips Pass",427],[2,1,"Leg Pin To Over Under Pass",416],[2,2,"Leg Pin To Knee Bar",411],[2,3,"Leg Pin To X-Pass To Mount",379],[2,4,"Leg Pin To X-Pass To Mount",456],[2,5,"Leg Pin To Darce",647]]},{"id":"6837487763554","title":"Leg Locks","instructor":"Gordon Ryan","section":"attack","tag":"서브미션","blurb":"인사이드·아웃사이드 힐훅부터 롤링 코멘터리까지 레그락 시스템","lessons":[[1,1,"Intro To Leg Locks",221],[1,2,"Overview",180],[1,3,"Theory",116],[1,4,"Importance Of Inside And Outside Heelhooks",168],[1,5,"Battle Of Inside Positions",220],[1,6,"Irimi And Outside Ashi Garami Strategy",267],[1,7,"Cross And Inside Ashi Garami Strategy",288],[1,8,"50/50 Strategy",214],[1,9,"Mutual Ashi Garami Strategy",119],[1,10,"General Escape Directions",286],[1,11,"Double Trouble",173],[1,12,"Following A Leg",112],[1,13,"Switching Legs",118],[1,14,"Basic Drills",576],[1,15,"Achilles Lock Drill",232],[1,16,"Cowboy Drill.mp4",197],[1,17,"Achilles Lock Concepts",270],[1,18,"Knee Bar Concepts",297],[1,19,"Toe Hold Concepts",223],[1,20,"Heel Hook Concepts",66],[2,1,"Intro To Irimi Ashi Garami.1",113],[2,2,"Setting An Irimi Ashi Garami",208],[2,3,"Stress Test",307],[2,4,"Basic Achilles Lock",230],[2,5,"Countering A Basic Extraction",150],[2,6,"Countering Forward Pressure With Ashi Garami And Elbow Position",150],[2,7,"Countering Forward Pressure With Post Ashi",167],[2,8,"Countering Forward Pressure With Belly Down Achilles",202],[2,9,"Switching To Butterfly Ashi.1",249],[2,10,"Butterfly Ashi To Other Leg Entanglements",313],[2,11,"Achilles Heel Hook Dilemma",213],[2,12,"Finishing Mechanics",430],[2,13,"Stress Test",82],[2,14,"Countering A Heel Slip With High Hands",94],[2,15,"Countering A Heel Slip With A Roll Through",246],[2,16,"Switching To Outside Ashi.mp4",120],[2,17,"Single Roll Theory",307],[2,18,"Countering A Post Knee",161],[2,19,"Figure 4 Switch If They Refuse To Roll",171],[2,20,"Breaking Mechanics",159],[2,21,"Outside Ashi Breaking Mechanics",327],[3,1,"Intro To Outside Ashi",56],[3,2,"Irimi Ashi Garami Vs Outside Ashi Garami.mp4",248],[3,3,"Countering A High Leg",183],[3,4,"Countering A High Leg With Wrist To Wrist Toe Hold",141],[3,5,"Controlling Outside Ashi And Denying Back Exposure",173],[3,6,"Controlling Hips By Leg Scissoring.mp4",144],[3,7,"Controlling Hips With A Cross Shin.mp4",164],[3,8,"Foward Roll.mp4",178],[3,9,"Tiny Jacket Rant.mp4",132],[3,10,"Belly Down Heel Exposure.mp4",303],[3,11,"Post Ashi Heel Exposure.mp4",267],[3,12,"Post Feet Heel Exposure.mp4",135],[3,13,"Cross Shin Heel Exposure.mp4",228],[3,14,"Stress Test.mp4",200],[3,15,"Countering A Heel Slip With A Roll.mp4",136],[3,16,"Heel Exposure On A Kneeling Opponent.mp4",155],[3,17,"Reiterating Achilles/Heel Hook Dilemma",69],[3,18,"Achilles - Irimi Ashi Vs Outside Ashi.mp4",142],[3,19,"Finishing Achilles Lock Vs Defensive Roll.mp4",251],[3,20,"Heel Knee Bar.mp4",266],[4,1,"Intro To Toe Holds.mp4",115],[4,2,"Belly Down Exposure.mp4",276],[4,3,"Belly Up Exposure.mp4",199],[4,4,"Belly Down Finishing Mechanics.mp4",129],[4,5,"Belly Up Finishing Mechanics.mp4",240],[4,6,"Toe Hold To Heel Hook.mp4",168],[4,7,"Recapturing A Knee.mp4",313],[4,8,"Calf Slice Switch.mp4",338],[4,9,"Intro To Top Ushiro.mp4",94],[4,10,"Moving To Top Ushiro.mp4",225],[4,11,"Heel Hook And Toe Hold Exposure.mp4",156],[4,12,"Double Trouble To Counter Locked Legs.mp4",173],[4,13,"Toe Hold Knee Bar Dilemma.mp4",328],[4,14,"Spinning The Leg.mp4",168],[5,1,"Intro To Cross Ashi",105],[5,2,"Leg Positions",223],[5,3,"Main Issues Associated With Cross Ashi",211],[5,4,"Basic Theory",188],[5,5,"Basic Leg Pummeling",220],[5,6,"Figure 4 Achilles",150],[5,7,"Reverse Figure 4 Achilles",183],[5,8,"Achilles To Heel Hook",249],[5,9,"Leg Lace",187],[5,10,"Leg Lace To Heel Hook",173],[5,11,"Passing A Leg - 2 On 1 Ankle",167],[5,12,"Half Dracula To Heel Hook",200],[5,13,"Passing A Leg - Double Dracula",160],[5,14,"Exposing Both Heels",118],[5,15,"Countering Primary Leg Escape With Stretch Ashi",213],[5,16,"Catching The Heel Without The Secondary Leg",189],[5,17,"Catching The Heel From Shoelace Ashi",246],[5,18,"Using A Heisting Dilemma From Shoelace Ashi",349],[5,19,"Using An Achilles To Mitigate Back Exposure",277],[5,20,"Countering A Forced Double Inversion",235],[5,21,"Achilles Grip To Backside 50/50",247],[5,22,"When All Fails, Center Chest",253],[5,23,"Forward Shift To Heel Hook",295],[5,24,"Far Hip Ashi To Stop A Roll",134],[5,25,"Transfer To Inside Ashi",185],[5,26,"Following A Roll",262],[6,1,"Intro To 50/50",118],[6,2,"Attack Until You're Defending",169],[6,3,"Inside Knee Position",119],[6,4,"Separating A Semi Sankaku",218],[6,5,"Toehold · Separation Dilemma",225],[6,6,"Toehold · Heelhook Dilemma",92],[6,7,"Countering The Hand Fight",412],[6,8,"Cross Waist 50/50",302],[6,9,"Sweep/Inversion Dilemma Vs Kneeling Opponent",202],[6,10,"Backside 50/50 Transitions",598],[6,11,"Following A Roll",239],[6,12,"Intro To Mutual Ashi",120],[6,13,"Going Last",173],[6,14,"Rolling Through",273],[6,15,"Far Hip Ashi",210],[6,16,"Gripping",788],[6,17,"Outro",173],[7,1,"Rolling - Placido",308],[7,2,"Rolling - Nathalia",334],[7,3,"Rolling - Placido",304],[7,4,"Rolling - Nathalia",301],[7,5,"Rolling - Placido",328],[8,1,"Rolling Commentary - Placido",811],[8,2,"Rolling Commentary - Nathalia",757],[8,3,"Rolling Commentary - Placido",561],[8,4,"Rolling Commentary - Nathalia",454],[8,5,"Rolling Commentary - Placido",808]]},{"id":"751287468130","title":"Triangles","instructor":"Craig Jones","section":"attack","tag":"서브미션","blurb":"트라이앵글 피니시와 마운트·사이드·백·플라잉 트라이앵글","lessons":[[1,1,"Finishing The Triangle",343],[1,2,"Reverse Triangle From Defended Knee Bar",306],[1,3,"The Mounted Triangle",444],[1,4,"Triangle From Side Control",313],[1,5,"Triangle From The Back",422],[1,6,"Low Flying Triangle From Uchi Mata Setup",181],[1,7,"ADCC Flying Triangle",195]]},{"id":"6664006369378","title":"Guillotine","instructor":"Marcelo Garcia","section":"attack","tag":"서브미션","blurb":"스탠딩부터 사이드 컨트롤·마운트까지 길로틴","lessons":[[1,1,"Intro",115],[1,2,"Guillotine From Standing Positions - High Elbow Guillotine Vs Double Leg",349],[1,3,"Guillotine Vs Single Leg",278],[1,4,"High Elbow Guillotine Vs Single Leg",389],[1,5,"High Elbow Guillotine Vs Single Leg Opposite Leg",532],[1,6,"Guillotine Reshot Vs Single Leg",336],[1,7,"Flying Guillotine",379],[2,1,"Guillotine From Grounded Positions - Guillotine Vs Gator Roll",431],[2,2,"Butterfly Hook Guillotine Recovery Vs Pass Defense",414],[2,3,"Belly Down Guillotine Recovery Vs Pass Defense",333],[2,4,"Guillotine Finish When Opponent Passes Guard",279],[3,1,"Guillotine From Guard Position - Push And Pull High Elbow Guillotine",250],[3,2,"2 On 1 To High Elbow Guillotine",324],[3,3,"Collar And Elbow To High Elbow Guillotine",162],[3,4,"Double Elbow To High Elbow Guillotine",166],[3,5,"Pop Up Guillotine",309],[3,6,"High Elbow Guillotine Vs Attacking Opponent",257],[3,7,"Finishing The High Elbow Guillotine When Opponent Defends",275],[3,8,"Sweeping To The Guillotine",312],[4,1,"Guillotine From Passing Position - Leg Bait Guillotine Vs Sit Up Guard",209],[4,2,"Knee Pull Guillotine Vs Sit Up Guard",138],[4,3,"Guillotine Vs Sit Up Single Leg",166],[4,4,"Guillotine Vs Sit Up Guard Variation",174],[4,5,"High Elbow Guillotine When Seated Opponent Pulls Back",304],[4,6,"Roll Under Guillotine When Seated Opponent Pulls Back",214],[4,7,"Diving Guillotine",314],[4,8,"Diving Guillotine Variation",194],[4,9,"Diving Guillotine Variation 2",174],[4,10,"Guillotine Vs Half Guard",280],[4,11,"One Arm Guillotine Vs Half Guard",212],[4,12,"Back Step To High Elbow Guillotine",235],[4,13,"Side Control To Mounted Guillotin",175],[4,14,"Side Control To Mounted Guillotine 2",213],[4,15,"Side Control To Mounted Guillotine 3",120],[4,16,"Mounted Guillotine",182]]},{"id":"4341216968802","title":"Darces","instructor":"","section":"attack","tag":"서브미션","blurb":"다스와 변형(마스·파스), 프론트 헤드락과 탑 포지션 다스","lessons":[[1,1,"Palm Deep & Short Arm/Forearm Darce",125],[1,2,"TOP DARCE - Front Head lock - Darce",300],[1,3,"Marce",122],[1,4,"Farce",285],[1,5,"Top side mount - North south",173],[1,6,"Aoki",274],[1,7,"Top Half",190],[1,8,"Knee shield",247],[2,1,"Triangle to Darce",315],[2,2,"Darce to Triangle",213],[2,3,"Monoplata D’arce",216],[2,4,"Mad Darce",145],[2,5,"Failed Heisman",285],[3,1,"Bottom Darce",275],[3,2,"Fly trap",314],[3,3,"Ushi-bla-bla-toshi to Darce",179],[3,4,"Knee bar escape",547],[3,5,"Darceoplata",182],[3,6,"Single Leg Darce",250],[3,7,"Top side",210],[3,8,"Top mount",171],[3,9,"Conclusion",39]]},{"id":"4369110270050","title":"Darce","instructor":"Ruotolo","section":"attack","tag":"서브미션","blurb":"다이빙 다스, 싯업 가드·싱글렉 상대, 암드래그·버터플라이에서의 다스","lessons":[[1,1,"Intro · Diving Darce",390],[1,2,"Darce Against Sit Up Guard",415],[1,3,"Darce Against Single Leg",386],[2,1,"Arm Drag To Darce",347],[2,2,"Darce From Double Unders",358],[2,3,"Back Defense To Darce",392],[2,4,"Darce From Butterfly Guard",346]]},{"id":"6536893595746","title":"Mount System","instructor":"Marcelo Garcia","section":"attack","tag":"포지션·레슬링","blurb":"마운트 유지와 마운트에서의 공격","lessons":[[1,1,"Introduction",166],[1,2,"Side With Deep Head And Arm Control To Mount",424],[1,3,"Trap Arm Before Mounting",290],[1,4,"Forcing Opponent To Roll Away, Seat Belt Control To Mount",358],[1,5,"Forcing Opponent To Roll To You, Guillotine Control To Mount",373],[1,6,"Shin Over Half-Guard Pass Directly To Mount",454],[1,7,"Thigh Stomp Half-Guard Pass To Mount",331],[1,8,"Arm Trap To Half-Guard Pass To Mounted Triangle",544],[2,1,"Half-Guard Pass To Knee Over Arm To Triangle",303],[2,2,"Double Under Hook Half-Guard Pass To Mount",285],[2,3,"Advanced Mount Holding Position",316],[2,4,"Dealing With Pushes On The Chest Or Hips",305],[2,5,"Swing Leg Over To Counter Hip Push Bump Escape",461],[2,6,"Counter Elbow Escape/Leg Push With S Mount",225],[2,7,"Swing Leg Over When Opponent Gets Knee In",304],[2,8,"Stopping Half-Guard Recovery When Opponent Gets To Quarter Guard",326],[3,1,"Swing Leg Over To Counter Double Under Mount Escape",321],[3,2,"Bait Elbow Escape/leg Push To Guillotine",389],[3,3,"Mount To North South Choke",303],[3,4,"Counter Body Lock Stall Feet Forward Mount To Monoplata",336],[3,5,"S Mount To Under Armpit Arm Bar",228],[3,6,"S Mount To Monoplata",262],[3,7,"Armbar From Mount When Opponent Protects His Arms",575],[4,1,"Opposite Arm Spiral Armbar When Opponent Protects From The Arm Bar",436],[4,2,"Pummeling From The Mount To Expose An Arm",441],[4,3,"Driving To Head And Arm Control To Arm Bar",505],[4,4,"Setting Up The Mounted Triangle From Head And Arm Control",395],[4,5,"Opportunistic Mounting Strategies",295],[4,6,"Mounting Versus A Butterfly Hook",341],[4,7,"Closing",38]]},{"id":"3773014999074","title":"Wrestling Fundamentals","instructor":"Chael Sonnen","section":"attack","tag":"포지션·레슬링","blurb":"칼라 타이·2on1 체인 레슬링, 프론트 헤드락, 레그 라이딩, 드릴","lessons":[[1,1,"Chain wrestling off a collar tie series 1",431],[1,2,"Chain wrestling off a 2-on-1",328],[1,3,"Front Headlocks 1",340],[1,4,"Front Headlocks 2",260],[1,5,"Front Headlocks 3",275],[1,6,"Arm Drags",251],[1,7,"Underhooks",215],[1,8,"Low Singles",211],[2,1,"Leg Riding",802],[2,2,"Mat Returns",478],[2,3,"Leg Riding Home Base Position",302],[2,4,"Leg Riding Troubleshooting",152],[2,5,"Far Side Cradle",248],[2,6,"Leg ride entries",217],[3,1,"Bottom wrestling",739],[3,2,"Counter Attacks From Referees Position",236],[3,3,"Clearing Legs",357],[3,4,"Chain wrestling from bottom",223],[3,5,"Low Leg defense",176],[3,6,"Front Headlock Defense",227],[4,1,"Proper Wrestling Warm Up",411],[4,2,"Flow Wrestling",214],[4,3,"Hand Replaces Foot Drill",167],[4,4,"Rule of 10 Drill",211],[4,5,"Handfighting and Pummeling",203],[4,6,"Balance Drills",190],[4,7,"Wall Drills",223],[4,8,"High Percentage Throw Drills",247],[4,9,"Knowing the Biomechanics",329],[4,10,"Dynamic Warm Ups",254],[4,11,"Outro",116]]},{"id":"2200106532962","title":"Turtle System","instructor":"","section":"defense","tag":null,"blurb":"터틀 자세 원칙, 트럭·하네스·초크 방어, 가드 회복과 일어나기","lessons":[[1,1,"Introduction",513],[1,2,"Turtle Posture",264],[1,3,"Turtle Neck",168],[1,4,"Turtle Elbow Principles",259],[1,5,"Resisting The Push & Pull",190],[1,6,"Seal Feet",279],[1,7,"Dealing With Hooks",521],[2,1,"Stopping The Truck",345],[2,2,"Avoiding The Harness",338],[2,3,"Clock Choke Defense",298],[2,4,"One More Reason To Have Your Head On The Mat",132],[2,5,"Turtle Vs Over Under",262],[2,6,"Turtle Vs Torreando",291],[2,7,"Turtle Vs Knee Slide",150],[2,8,"Dealing With Near Side Hook",359],[2,9,"Dealing With Near Side Hook Option",144],[3,1,"Defending Wrestling Tilts",311],[3,2,"Turtle Vs Darce",316],[3,3,"Turtle Vs Anaconda",113],[3,4,"Turtle Vs Guillotine",245],[3,5,"Turtle Vs Crucifix",268],[3,6,"Exception Attacks",374],[3,7,"Turtle Vs Shin Hooks",359],[4,1,"Countering The Hip Pull",373],[4,2,"Countering The Harness Early",145],[4,3,"Countering The Harness Rolls",478],[4,4,"Spin Escape",210],[4,5,"Shin Frame Spin To Guard",127],[4,6,"Pulling Guard Variations",317],[4,7,"Granby From Turtle",158],[4,8,"Standing From Turtle",248],[4,9,"Conclusion",99]]},{"id":"4545496514658","title":"Leg Lock Escapes","instructor":"Ruotolo","section":"defense","tag":null,"blurb":"레그락 포지션에서의 탈출","lessons":[[1,1,"Intro",70],[1,2,"Inside Heel Hook Defense Concepts",371],[1,3,"Outside Heel Hook Defense Concepts",238],[1,4,"Heel Hook Defense Mistakes",309],[1,5,"50/50 Escapes. 50/50 Escape To Leg Drag",550],[1,6,"50/50 Arm Pin Escape",339],[2,1,"50/50 Key Escape",491],[2,2,"50/50 Double Grips Escape",401],[2,3,"50/50 Hula-Hoop Escape",708],[2,4,"50/50 Escape To Back Take",391],[2,5,"50/50 To Kimura",233],[3,1,"Outside Ashi Escapes. Outside Ashi Smash",490],[3,2,"Outside Ashi To Back Take",495],[3,3,"Arm Pin Outside Ashi Smash",442],[3,4,"Arm Pin To Cryangle",460],[3,5,"Outside Ashi To Estima Lock",373],[3,6,"Take ‘Em To Jail",495],[3,7,"Outside Ashi To Kimura",297],[4,1,"Z Guard Counters. Z Guard To Darce",453],[4,2,"Z Guard Knee Shelf Pass",408],[4,3,"Z Guard To Ankle Lock",445],[4,4,"Z Guard Smash",482],[4,5,"Z Guard Arm Pin Pass",385],[4,6,"Z Guard Leg Pin Pass",273],[4,7,"Honey Hole Escape",567]]},{"id":"3763182829602","title":"Defensive Wrestling","instructor":"Kyle Drake","section":"defense","tag":null,"blurb":"스탠스와 첫 접촉, 싱글·하이크로치·더블렉 방어와 카운터","lessons":[[1,1,"Intro · Stance · First Contact",632],[1,2,"Single Leg Sliding Off",1261],[2,1,"Single Leg Defense · Jamming With Hips",915],[2,2,"High Crotch Defense",1042],[3,1,"Low Single Defense",1049],[3,2,"Front Healdock Defense",1052],[4,1,"Underhooks Defense",1138],[4,2,"Counter Offense To Two On One",705],[4,3,"Double Leg Defense",655]]}]</script>
+<script>
+{
+const COURSES = JSON.parse(document.getElementById('data').textContent).map(c => ({
+  ...c, lessons: c.lessons.map(([v, n, t, d], i) => ({ v, n, t, d, i }))
+}));
+const SECTIONS = [
+  { key: 'guard', ko: '가드', en: 'GUARD', color: 'var(--guard)', desc: '하단에서 상대를 컨트롤하고 스윕·서브미션·레슬업으로 연결' },
+  { key: 'attack', ko: '공격', en: 'ATTACK', color: 'var(--attack)', desc: '가드 패스, 서브미션, 탑 포지션과 레슬링' },
+  { key: 'defense', ko: '방어', en: 'DEFENSE', color: 'var(--defense)', desc: '터틀, 레그락 탈출, 테이크다운 방어' },
+];
+const SEC = Object.fromEntries(SECTIONS.map(s => [s.key, s]));
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const NAME_RE = /^(\d+)-(\d+)-(\d+)-\s*(.*)\.mp4$/i;
+const app = document.getElementById('app');
+const $ = id => document.getElementById(id);
+
+// ---------- local cache ----------
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem('bjjt:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('bjjt:' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let P = ls.get('prog', {});      // key -> {t, done, at, d}
+let N = ls.get('notes', {});     // key -> {x, at}
+let UI = ls.get('ui', { section: 'guard', rate: 1, auto: true, last: null, lastBy: {} });
+
+// ---------- index ----------
+const byId = {};
+function indexCourse(c) {
+  byId[c.id] = c;
+  c.lessons.forEach((l, i) => { l.i = i; l.c = c; l.k = c.id + ':' + l.v + '-' + l.n; });
+}
+COURSES.forEach(indexCourse);
+const all = () => COURSES.flatMap(c => c.lessons);
+
+// ---------- saving (this tablet) ----------
+function setSync(t) { $('sync').textContent = t; }
+function saveProg() { ls.set('prog', P); }
+function saveNotes() { ls.set('notes', N); }
+function saveUI() { ls.set('ui', UI); }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+setSync('진도와 노트는 이 태블릿에 저장돼요');
+document.addEventListener('visibilitychange', () => { if (document.hidden) savePos(true); });
+
+// ---------- remembered folder (IndexedDB) ----------
+const idb = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('bjj', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async get(k) { const d = await this.open(); return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+};
+let savedDir = null, scanning = false;
+
+// ---------- helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const pad = n => String(n).padStart(2, '0');
+const fmt = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x); };
+const fmtL = s => { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h}시간 ${m}분` : `${m}분`; };
+const dur = l => l.d || (P[l.k] && P[l.k].d) || 0;
+const isDone = l => !!(P[l.k] && P[l.k].done);
+const num = l => l.v + '-' + pad(l.n);
+const bar = p => `<div class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div>`;
+function stats(ls_) { let done = 0, sec = 0; ls_.forEach(l => { if (isDone(l)) done++; sec += dur(l); }); return { done, total: ls_.length, sec, pct: ls_.length ? done / ls_.length : 0 }; }
+function resumeIdx(c) {
+  const last = UI.lastBy[c.id];
+  if (last != null && c.lessons[last] && !isDone(c.lessons[last])) return last;
+  const i = c.lessons.findIndex(l => !isDone(l)); return i < 0 ? 0 : i;
+}
+function cleanTitle(t) {
+  return t.trim().replace(/^\d\d_\d\d\s*-\s*/, '').replace(/ _ /g, ' · ').replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1/')
+    .replace(/_\s+/g, ': ').replace(/[_ :]+$/, '').replace(/_/g, ' ').replace(/\s*-\s*Copy$/, '').replace(/\s+/g, ' ').trim();
+}
+function guessSection(f) { f = f.toLowerCase(); if (/escape|defen|turtle|방어|탈출/.test(f)) return 'defense'; if (/guard|가드/.test(f) && !/pass/.test(f)) return 'guard'; return 'attack'; }
+
+// ---------- video files ----------
+const FILES = new Map(); // lesson key -> File or FileSystemFileHandle
+const PATHS = new Map();
+let folderName = '';
+function connected() { return FILES.size > 0; }
+function ingest(list) {
+  const extra = {};
+  let n = 0;
+  for (const f of list) {
+    if (f.name.startsWith('.')) continue;
+    const m = NAME_RE.exec(f.name); if (!m) continue;
+    const [, pid, v, nn, t] = m, k = pid + ':' + (+v) + '-' + (+nn);
+    const path = f.webkitRelativePath || f.name;
+    const prev = PATHS.get(k);
+    if (prev && prev.split('/').length <= path.split('/').length && prev.length <= path.length) continue; // keep shallowest copy
+    FILES.set(k, f.handle || f); PATHS.set(k, path); n++;
+    if (!byId[pid]) {
+      const parts = path.split('/'), folder = parts.length > 1 ? parts[parts.length - 2] : pid;
+      const c = extra[pid] || (extra[pid] = { id: pid, title: folder, instructor: '', section: guessSection(folder), tag: null, blurb: '', lessons: [] });
+      if (!c.lessons.some(l => l.v === +v && l.n === +nn)) c.lessons.push({ v: +v, n: +nn, t: cleanTitle(t), d: 0 });
+    }
+    if (!folderName && f.webkitRelativePath) folderName = f.webkitRelativePath.split('/')[0];
+  }
+  Object.values(extra).forEach(c => { c.lessons.sort((a, b) => a.v - b.v || a.n - b.n); COURSES.push(c); indexCourse(c); });
+  return n;
+}
+function connStatus() {
+  const known = all().filter(l => FILES.has(l.k)).length;
+  $('connBtn').classList.toggle('on', connected());
+  $('connTxt').textContent = scanning ? '폴더 읽는 중…' : connected() ? `영상 ${known}강 연결됨` : '폴더 연결';
+  return known;
+}
+$('pickDir').addEventListener('change', e => { FILES.clear(); PATHS.clear(); folderName = ''; ingest(e.target.files); afterPick(); e.target.value = ''; });
+$('pickFiles').addEventListener('change', e => { ingest(e.target.files); afterPick(); e.target.value = ''; });
+async function scanDir(dir, path, out) {
+  for await (const [name, h] of dir.entries()) {
+    if (name.startsWith('.')) continue;
+    const p = path + '/' + name;
+    if (h.kind === 'directory') await scanDir(h, p, out);
+    else if (NAME_RE.test(name)) out.push({ name, webkitRelativePath: p, handle: h });
+  }
+}
+async function useHandle(h, remember) {
+  scanning = true; connStatus();
+  try {
+    const out = [];
+    await scanDir(h, h.name, out);
+    FILES.clear(); PATHS.clear(); folderName = h.name;
+    ingest(out);
+    savedDir = h;
+    if (remember) await idb.set('dir', h).catch(() => {});
+  } catch (e) { toastHome('폴더를 읽지 못했어요. 다시 골라 주세요.'); }
+  scanning = false;
+  afterPick();
+}
+async function reconnect() {
+  if (!savedDir) return pickFolder();
+  try { if ((await savedDir.requestPermission({ mode: 'read' })) === 'granted') return useHandle(savedDir, false); } catch (e) {}
+  pickFolder();
+}
+(async () => {
+  try {
+    const h = await idb.get('dir'); if (!h) return;
+    savedDir = h;
+    if ((await h.queryPermission({ mode: 'read' })) === 'granted') await useHandle(h, false); else if (!cur) render();
+  } catch (e) {}
+})();
+function afterPick() {
+  const n = connStatus();
+  toastHome(n ? '' : '영상 파일을 찾지 못했어요. 주짓수 영상들이 들어 있는 폴더를 골라 주세요.');
+  if (cur) { const l = cur.l; openCourse(l.c, l.i, false); } else render();
+}
+async function pickFolder() {
+  if (window.showDirectoryPicker) {
+    try { const h = await showDirectoryPicker({ id: 'bjj', mode: 'read' }); return useHandle(h, true); }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  $('pickDir').click();
+}
+$('connBtn').onclick = pickFolder;
+$('home').onclick = () => { $('q').value = ''; go({ view: 'home' }); };
+
+// ---------- views ----------
+let view = { view: 'home' };
+let cur = null;
+let tagFilter = {};
+function go(v) { leavePlayer(); view = v; render(); window.scrollTo(0, 0); }
+function render() {
+  if (view.view === 'search') return renderSearch(view.q);
+  renderHome();
+}
+let homeMsg = '';
+function toastHome(m) { homeMsg = m; }
+
+function linkCard() {
+  if (connected()) {
+    return `<div class="link ok"><div><h2>영상 폴더 연결됨${folderName ? ' · ' + esc(folderName) : ''}</h2><p>${connStatus()}강을 이 태블릿에서 바로 재생해요.</p></div>
+      <div class="acts"><button class="ghost" data-act="dir">다른 폴더</button></div></div>`;
+  }
+  if (scanning) return `<div class="link"><div><h2>폴더 읽는 중…</h2><p>영상 목록을 맞춰 보고 있어요.</p></div></div>`;
+  if (savedDir) return `<div class="link"><div><h2>지난번 폴더 다시 열기</h2>
+    <p>${esc(savedDir.name)} 폴더를 다시 읽으려면 한 번 허용해 주세요.</p>
+    ${homeMsg ? `<p style="color:var(--attack);margin-top:6px">${esc(homeMsg)}</p>` : ''}</div>
+    <div class="acts"><button class="big" data-act="again">다시 열기</button><button class="ghost" data-act="dir">다른 폴더</button></div></div>`;
+  return `<div class="link"><div><h2>영상 폴더를 연결해 주세요</h2>
+    <p>태블릿에 있는 주짓수 영상 폴더(가장 바깥 폴더)를 골라 주세요. 영상은 업로드되지 않고 태블릿에서 바로 재생돼요. 한 번 고르면 다음부터는 기억해요.</p>
+    ${homeMsg ? `<p style="color:var(--attack);margin-top:6px">${esc(homeMsg)}</p>` : ''}</div>
+    <div class="acts"><button class="big" data-act="dir">폴더 고르기</button><button class="ghost" data-act="files">파일로 고르기</button></div></div>`;
+}
+
+function renderHome() {
+  const sec = SEC[UI.section] ? UI.section : 'guard', S = SEC[sec];
+  document.documentElement.style.setProperty('--acc', S.color);
+  const courses = COURSES.filter(c => c.section === sec);
+  const tags = [...new Set(courses.map(c => c.tag).filter(Boolean))];
+  const tag = tags.includes(tagFilter[sec]) ? tagFilter[sec] : null;
+  const shown = tag ? courses.filter(c => c.tag === tag) : courses;
+  let cont = '';
+  const last = UI.last && byId[UI.last.c] && byId[UI.last.c].lessons[UI.last.i];
+  if (last) {
+    const p = P[last.k] || {}, d = dur(last);
+    cont = `<button class="cont" data-open="${esc(last.c.id)}" data-i="${last.i}" style="--c:${SEC[last.c.section].color}">
+      <span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg></span>
+      <span><div class="k">이어보기 · ${esc(last.c.instructor ? last.c.instructor + ' ' : '')}${esc(last.c.title)}</div>
+      <div class="t">${num(last)} ${esc(last.t)}</div><div class="k">${p.done ? '완료함' : fmt(p.t || 0) + (d ? ' / ' + fmt(d) : '')}</div></span></button>`;
+  }
+  const tabs = SECTIONS.map(s => {
+    const cs = COURSES.filter(c => c.section === s.key), st = stats(cs.flatMap(c => c.lessons));
+    return `<button class="tab ${s.key === sec ? 'on' : ''}" data-sec="${s.key}" style="--c:${s.color};--acc:${s.color}">
+      <div class="en">${s.en}</div><div class="ko">${s.ko}</div>
+      <div class="meta">${cs.length}개 코스 · ${st.total}강 · ${fmtL(st.sec)}</div>${bar(st.pct)}
+      <div class="pct"><span>${st.done}강 완료</span><span>${Math.round(st.pct * 100)}%</span></div></button>`;
+  }).join('');
+  const chips = tags.length > 1 ? `<div class="chips"><button class="chip ${!tag ? 'on' : ''}" data-tag="">전체</button>${tags.map(t => `<button class="chip ${t === tag ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+  const cards = shown.map(c => {
+    const st = stats(c.lessons), vols = new Set(c.lessons.map(l => l.v)).size, started = c.lessons.some(l => P[l.k]);
+    const nl = c.lessons[resumeIdx(c)];
+    return `<button class="card" data-open="${esc(c.id)}">
+      ${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ''}
+      <div class="inst">${esc(c.instructor || ' ')}</div><h3>${esc(c.title)}</h3>
+      <p class="bl">${esc(c.blurb || '')}</p>
+      <div class="meta">볼륨 ${vols} · ${st.total}강 · ${fmtL(st.sec)}</div>${bar(st.pct)}
+      <div class="pct"><span>${st.done} / ${st.total}</span><span>${st.done === st.total ? '<span class="done-badge">✓ 완강</span>' : Math.round(st.pct * 100) + '%'}</span></div>
+      <div class="nx">${started && st.done < st.total ? `다음: <b>${num(nl)} ${esc(nl.t)}</b>` : st.done === st.total ? '다시 보기' : '처음부터 시작하기'}</div></button>`;
+  }).join('');
+  app.innerHTML = `<div class="wrap">${linkCard()}${cont}<div class="tabs">${tabs}</div>
+    <div class="shead2"><p>${esc(S.desc)}</p>${chips}</div><div class="grid">${cards}</div></div>`;
+}
+
+function renderSearch(q) {
+  document.documentElement.style.setProperty('--acc', 'var(--attack)');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hl = s => { let h = esc(s); words.forEach(w => { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h; };
+  const groups = []; let count = 0;
+  COURSES.forEach(c => {
+    const head = (c.title + ' ' + c.instructor).toLowerCase();
+    const hits = c.lessons.filter(l => { const s = (l.t + ' ' + head).toLowerCase(); return words.every(w => s.includes(w)); });
+    if (hits.length) { groups.push({ c, hits }); count += hits.length; }
+  });
+  app.innerHTML = `<div class="wrap sr"><h2>“${esc(q)}” 검색 결과</h2><p class="sub">${count}개 강의</p>
+    ${groups.length ? groups.map(({ c, hits }) => `<div class="grp" style="--acc:${SEC[c.section].color}"><div class="gh">${esc(c.title)}<span>${esc([c.instructor, SEC[c.section].ko, hits.length + '강'].filter(Boolean).join(' · '))}</span></div>
+      ${hits.map(l => row(l, hl(l.t))).join('')}</div>`).join('') : '<div class="empty">찾는 강의가 없어요. 영어 기술 이름으로 검색해 보세요.</div>'}</div>`;
+}
+
+function row(l, titleHtml) {
+  const p = P[l.k], d = dur(l), w = p && !p.done && d ? Math.min(1, (p.t || 0) / d) : 0;
+  const miss = connected() && !FILES.has(l.k);
+  return `<button class="li ${isDone(l) ? 'done' : ''} ${miss ? 'miss' : ''}" data-open="${esc(l.c.id)}" data-i="${l.i}">
+    <span class="chk" data-chk="${esc(l.k)}">✓</span><span class="num">${num(l)}</span>
+    <span class="tt">${titleHtml || esc(l.t)}${N[l.k] && N[l.k].x ? '<span class="nt">✎</span>' : ''}</span><span class="du">${d ? fmt(d) : ''}</span>
+    ${w > 0.01 ? `<span class="pb"><i style="width:${(w * 100).toFixed(1)}%"></i></span>` : ''}</button>`;
+}
+
+// delegated taps
+app.addEventListener('click', e => {
+  const chk = e.target.closest('[data-chk]');
+  if (chk) { e.stopPropagation(); const l = all().find(x => x.k === chk.dataset.chk); if (l) setDone(l, !isDone(l)); return; }
+  const act = e.target.closest('[data-act]');
+  if (act) { const a = act.dataset.act; a === 'dir' ? pickFolder() : a === 'again' ? reconnect() : $('pickFiles').click(); return; }
+  const sec = e.target.closest('[data-sec]');
+  if (sec) { UI.section = sec.dataset.sec; saveUI(); renderHome(); return; }
+  const tg = e.target.closest('[data-tag]');
+  if (tg) { tagFilter[UI.section] = tg.dataset.tag || null; renderHome(); return; }
+  const op = e.target.closest('[data-open]');
+  if (op) { const c = byId[op.dataset.open]; if (!c) return; const i = op.dataset.i != null ? +op.dataset.i : resumeIdx(c);
+    if (cur && cur.c === c) loadLesson(i, true); else openCourse(c, i, true); }
+});
+
+let qT;
+$('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { const q = $('q').value.trim(); q ? go({ view: 'search', q }) : go({ view: 'home' }); }, 250); });
+
+function setDone(l, done) {
+  const p = P[l.k] || (P[l.k] = {});
+  p.done = done; p.at = Date.now();
+  saveProg(true);
+  document.querySelectorAll('[data-chk]').forEach(el => { if (el.dataset.chk === l.k) el.closest('.li').classList.toggle('done', done); });
+  if (cur) { if (cur.l === l) syncDone(); sideHead(); }
+}
+
+// ---------- player ----------
+function leavePlayer() {
+  if (!cur) return;
+  savePos(true);
+  cur.v.pause(); cur.v.removeAttribute('src'); cur.v.load();
+  if (cur.url) URL.revokeObjectURL(cur.url);
+  cur = null;
+}
+function openCourse(c, i, play) {
+  leavePlayer();
+  if (!history.state || !history.state.course) history.pushState({ course: 1 }, '');
+  view = { view: 'course' };
+  const S = SEC[c.section];
+  document.documentElement.style.setProperty('--acc', S.color);
+  const vols = [...new Set(c.lessons.map(l => l.v))];
+  app.innerHTML = `<div class="wrap"><div class="player"><main>
+    <button class="back" id="back">← ${S.ko} 목록</button>
+    <div class="vbox" id="vbox"><video id="vid" controls playsinline preload="metadata" controlslist="nofullscreen"></video>
+      <div class="tapz l" data-dir="-1"></div><div class="tapz r" data-dir="1"></div>
+      <div class="rip l" id="ripl"><span></span></div><div class="rip r" id="ripr"><span></span></div>
+      <div class="veil" id="veil" hidden></div><div class="toast" id="toast"></div></div>
+    <div class="lh"><div><div class="eb" id="eb"></div><h1 id="lt"></h1></div>
+      <div class="nav"><button class="btn" id="prev">◀ 이전</button><button class="btn" id="done">✓ 완료</button><button class="btn pri" id="next">다음 ▶</button></div></div>
+    <div class="tools">
+      <div class="tg"><button class="sb wide" id="b10">↺ 10초</button><button class="sb wide" id="f10">10초 ↻</button><button class="sb wide" id="fs">⛶ 전체화면</button></div>
+      <div class="tg"><span class="lbl">속도</span>${SPEEDS.map(s => `<button class="sb" data-rate="${s}">${s}×</button>`).join('')}</div>
+      <div class="tg"><span class="lbl">구간 반복</span><button class="sb" id="setA">A</button><button class="sb" id="setB">B</button><button class="sb" id="clrAB">해제</button><span class="abi" id="abi"></span></div>
+      <label class="sw"><input type="checkbox" id="auto"> 다음 강의 자동 재생</label>
+    </div>
+    <div class="notes"><div class="nh"><span>내 노트</span><button class="sb" id="stamp">⏱ 현재 시간 넣기</button></div>
+      <textarea id="note" placeholder="디테일, 그립, 롤링에서 써볼 것… (자동 저장)"></textarea></div>
+    <p class="hint">영상 왼쪽·오른쪽을 두 번 탭하면 10초씩 이동해요. 계속 탭하면 20초, 30초로 늘어나요. 키보드가 있으면 ← → 키도 돼요.</p>
+  </main>
+  <aside class="side"><div class="sh"><div class="inst">${esc(c.instructor || S.ko)}</div><h2>${esc(c.title)}</h2><div id="sbar"></div></div>
+    <div class="list" id="list">${vols.map(v => { const ls_ = c.lessons.filter(l => l.v === v);
+      return `<div class="vol"><span>VOLUME ${v}</span><span>${fmtL(ls_.reduce((a, l) => a + dur(l), 0))}</span></div>${ls_.map(l => row(l)).join('')}`; }).join('')}</div></aside>
+  </div></div>`;
+  const v = $('vid');
+  cur = { c, v, i: -1, l: null, ab: { a: null, b: null }, lastSave: 0, play: false, url: null };
+  $('auto').checked = UI.auto !== false;
+  markRate();
+  const live = () => cur && cur.v === v && cur.l;
+  v.addEventListener('loadedmetadata', () => {
+    if (!live()) return;
+    const l = cur.l, p = P[l.k];
+    if (!l.d && v.duration) { (P[l.k] || (P[l.k] = {})).d = Math.round(v.duration); }
+    if (p && !p.done && p.t > 5 && v.duration && p.t < v.duration - 2) { v.currentTime = p.t; toast(fmt(p.t) + '부터 이어서 재생'); }
+    v.playbackRate = UI.rate || 1;
+    if (cur.play) { cur.play = false; v.play().catch(() => {}); }
+  });
+  v.addEventListener('timeupdate', () => {
+    if (!live()) return;
+    const ab = cur.ab;
+    if (ab.a != null && ab.b != null && v.currentTime >= ab.b) { v.currentTime = ab.a; return; }
+    if (Math.abs(v.currentTime - cur.lastSave) >= 5) savePos(false);
+  });
+  v.addEventListener('pause', () => { if (live()) savePos(true); });
+  v.addEventListener('ended', () => {
+    if (!live() || (cur.ab.a != null && cur.ab.b != null)) return;
+    setDone(cur.l, true);
+    const nx = cur.c.lessons[cur.i + 1];
+    if (nx && $('auto').checked) { toast('다음 강의: ' + nx.t); const at = cur.i; setTimeout(() => { if (cur && cur.i === at) loadLesson(at + 1, true); }, 1200); }
+    else if (!nx) toast('코스를 끝까지 봤어요');
+  });
+  v.addEventListener('error', () => { if (live() && v.getAttribute('src')) veil(`이 영상 파일을 열 수 없어요.<br>파일이 옮겨졌거나 손상됐을 수 있어요.`); });
+
+  $('back').onclick = () => { if (history.state && history.state.course) history.back(); else go({ view: 'home' }); };
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  $('done').onclick = () => setDone(cur.l, !isDone(cur.l));
+  $('b10').onclick = () => jump(-1);
+  $('f10').onclick = () => jump(1);
+  $('fs').onclick = fullscreen;
+  app.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(+b.dataset.rate));
+  $('setA').onclick = setA; $('setB').onclick = setB; $('clrAB').onclick = () => clearAB(false);
+  $('auto').onchange = e => { UI.auto = e.target.checked; saveUI(); };
+  const note = $('note');
+  note.addEventListener('input', () => {
+    N[cur.l.k] = { x: note.value, at: Date.now() };
+    saveNotes();
+    const r = app.querySelector(`#list .li[data-i="${cur.i}"] .tt`);
+    if (r) r.innerHTML = esc(cur.l.t) + (note.value.trim() ? '<span class="nt">✎</span>' : '');
+  });
+  $('stamp').onclick = () => {
+    const s = '[' + fmt(v.currentTime) + '] ', a = note.selectionStart ?? note.value.length, pre = note.value.slice(0, a), nl = pre && !pre.endsWith('\n') ? '\n' : '';
+    note.value = pre + nl + s + note.value.slice(note.selectionEnd ?? a); note.focus();
+    note.selectionStart = note.selectionEnd = (pre + nl + s).length; note.dispatchEvent(new Event('input'));
+  };
+  // double-tap zones
+  let tap = { t: 0, dir: 0, n: 0, timer: null };
+  app.querySelectorAll('.tapz').forEach(z => z.addEventListener('click', e => {
+    e.preventDefault();
+    const dir = +z.dataset.dir, now = Date.now();
+    if (tap.dir === dir && now - tap.t < 450) {
+      clearTimeout(tap.timer); tap.n++; tap.t = now;
+      jump(dir, tap.n * 10);
+      tap.timer = setTimeout(() => { tap = { t: 0, dir: 0, n: 0, timer: null }; }, 650);
+      return;
+    }
+    clearTimeout(tap.timer);
+    tap = { t: now, dir, n: 0, timer: setTimeout(() => { if (tap.n === 0) { v.paused ? v.play().catch(() => {}) : v.pause(); } tap = { t: 0, dir: 0, n: 0, timer: null }; }, 460) };
+  }));
+  loadLesson(i, play);
+}
+
+function loadLesson(i, play) {
+  const c = cur.c, l = c.lessons[i], v = cur.v;
+  if (cur.l) savePos(true);
+  cur.i = i; cur.l = l; cur.lastSave = 0; cur.play = !!play;
+  clearAB(true);
+  if (cur.url) { URL.revokeObjectURL(cur.url); cur.url = null; }
+  const f = FILES.get(l.k);
+  if (f) {
+    $('veil').hidden = true;
+    const tok = cur.tok = (cur.tok || 0) + 1;
+    Promise.resolve(f.getFile ? f.getFile() : f).then(file => {
+      if (!cur || cur.tok !== tok) return;
+      cur.url = URL.createObjectURL(file); v.src = cur.url;
+    }).catch(() => veil('이 영상 파일을 열 수 없어요. 폴더를 다시 열어 주세요.', true));
+  }
+  else {
+    v.removeAttribute('src'); v.load();
+    veil(connected() ? '연결한 폴더에 이 강의 파일이 없어요.' : savedDir ? '지난번 폴더를 다시 열어 주세요.' : '영상을 보려면 태블릿의 주짓수 영상 폴더를 연결해 주세요.', !connected());
+  }
+  v.defaultPlaybackRate = UI.rate || 1;
+  $('eb').textContent = `VOLUME ${l.v} · ${l.n}강`;
+  $('lt').textContent = l.t;
+  $('prev').disabled = i === 0;
+  $('next').disabled = i === c.lessons.length - 1;
+  $('note').value = (N[l.k] && N[l.k].x) || '';
+  syncDone(); sideHead();
+  app.querySelectorAll('#list .li').forEach(el => el.classList.toggle('cur', +el.dataset.i === i));
+  const r = app.querySelector(`#list .li[data-i="${i}"]`);
+  if (r) r.scrollIntoView({ block: 'nearest' });
+  UI.last = { c: c.id, i }; UI.lastBy[c.id] = i; saveUI();
+  document.title = l.t + ' · 주짓수 강의실';
+}
+function veil(html, withBtn) {
+  const el = $('veil'); el.hidden = false;
+  el.innerHTML = `<div>${html}${withBtn ? `<br><button class="big" data-act="${savedDir ? 'again' : 'dir'}">${savedDir ? '다시 열기' : '폴더 고르기'}</button>` : ''}</div>`;
+}
+function savePos(force) {
+  if (!cur || !cur.l || !cur.v.getAttribute('src')) return;
+  const v = cur.v, l = cur.l, t = v.currentTime, d = v.duration || dur(l);
+  if (!t && !force) return;
+  const p = P[l.k] || (P[l.k] = {});
+  if (t > 0) p.t = Math.round(t);
+  p.at = Date.now(); cur.lastSave = t;
+  if (d && t >= d - 1.5 && !p.done) { setDone(l, true); return; }
+  saveProg(force);
+  const r = app.querySelector(`#list .li[data-i="${cur.i}"]`);
+  if (r && !p.done && d && t > 1) {
+    let pb = r.querySelector('.pb');
+    if (!pb) { pb = document.createElement('span'); pb.className = 'pb'; pb.innerHTML = '<i></i>'; r.appendChild(pb); }
+    pb.firstChild.style.width = Math.min(100, t / d * 100).toFixed(1) + '%';
+  }
+}
+function syncDone() { const b = $('done'), d = isDone(cur.l); b.classList.toggle('dn', d); b.textContent = d ? '✓ 완료함' : '✓ 완료'; }
+function sideHead() { const st = stats(cur.c.lessons); $('sbar').innerHTML = bar(st.pct) + `<div class="pct"><span>${st.done} / ${st.total}강 완료</span><span>${fmtL(st.sec)}</span></div>`; }
+function step(d) { const j = cur.i + d; if (j >= 0 && j < cur.c.lessons.length) loadLesson(j, true); }
+function jump(dir, total) {
+  const v = cur.v; if (!v.getAttribute('src')) return;
+  v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 0.2, v.currentTime + dir * 10));
+  const r = $(dir < 0 ? 'ripl' : 'ripr'); r.firstChild.textContent = (dir < 0 ? '↺ ' : '') + (total || 10) + '초' + (dir > 0 ? ' ↻' : '');
+  r.classList.add('show'); clearTimeout(r._t); r._t = setTimeout(() => r.classList.remove('show'), 600);
+}
+function setRate(r) { UI.rate = r; saveUI(); cur.v.playbackRate = cur.v.defaultPlaybackRate = r; markRate(); toast(r + '× 속도'); }
+function markRate() { app.querySelectorAll('[data-rate]').forEach(b => b.classList.toggle('on', +b.dataset.rate === (UI.rate || 1))); }
+function setA() { cur.ab = { a: cur.v.currentTime, b: null }; showAB(); toast('A 지점 ' + fmt(cur.ab.a)); }
+function setB() { const t = cur.v.currentTime; if (cur.ab.a == null || t <= cur.ab.a + 0.3) { toast('먼저 A 지점을 정해 주세요'); return; } cur.ab.b = t; cur.v.currentTime = cur.ab.a; showAB(); toast('구간 반복 시작'); }
+function clearAB(silent) { if (!cur) return; const had = cur.ab.a != null; cur.ab = { a: null, b: null }; showAB(); if (had && !silent) toast('구간 반복 해제'); }
+function showAB() { const { a, b } = cur.ab; $('abi').textContent = a == null ? '' : b == null ? `A ${fmt(a)} → B ?` : `${fmt(a)} ↔ ${fmt(b)} 반복`; $('setA').classList.toggle('on', a != null); $('setB').classList.toggle('on', b != null); }
+function fullscreen() {
+  const box = $('vbox');
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  (box.requestFullscreen ? box.requestFullscreen() : Promise.reject()).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} })
+    .catch(() => { (cur.v.requestFullscreen ? cur.v.requestFullscreen() : Promise.reject()).catch(() => toast('이 화면에서는 전체화면을 쓸 수 없어요')); });
+}
+let toastT;
+function toast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
+
+document.addEventListener('keydown', e => {
+  if (!cur || e.target.matches('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const v = cur.v, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const map = {
+    ArrowLeft: () => jump(-1), ArrowRight: () => jump(1), j: () => jump(-1), l: () => jump(1),
+    ' ': () => { if (e.target === v) return false; v.paused ? v.play() : v.pause(); }, k: () => { v.paused ? v.play() : v.pause(); },
+    n: () => step(1), p: () => step(-1), a: setA, b: setB, c: () => clearAB(false), m: () => setDone(cur.l, !isDone(cur.l)), f: fullscreen,
+  };
+  if (map[k] && map[k]() !== false) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+window.addEventListener('popstate', () => { if (cur) { leavePlayer(); view = { view: 'home' }; render(); window.scrollTo(0, 0); } });
+let instEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; $('inst').hidden = false; });
+window.addEventListener('appinstalled', () => { $('inst').hidden = true; });
+$('inst').onclick = async () => { if (!instEvt) return; instEvt.prompt(); try { await instEvt.userChoice; } catch (e) {} instEvt = null; $('inst').hidden = true; };
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+render();
+}
+</script>
+</body>
+</html>
