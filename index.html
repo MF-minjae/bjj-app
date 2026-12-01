@@ -224,7 +224,7 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 function noteErr(m) { UI.err = m; saveUI(); }
 function footer() {
   const mode = savedDir ? `폴더: ${savedDir.name} (기억됨)` : connected() ? '폴더: 이번 실행에만 연결됨' : '폴더: 연결 안 됨';
-  setSync(`진도와 노트는 이 태블릿에 저장돼요 · ${mode}${UI.err ? ' · ' + UI.err : ''}`);
+  setSync(`v3 · 진도와 노트는 이 태블릿에 저장돼요 · ${mode}${UI.err ? ' · ' + UI.err : ''}`);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePos(true); });
 
@@ -547,8 +547,8 @@ function openCourse(c, i, play) {
   $('done').onclick = () => setDone(cur.l, !isDone(cur.l));
   $('b10').onclick = () => jump(-1);
   $('f10').onclick = () => jump(1);
-  $('fs').onclick = fullscreen;
-  $('fsb').onclick = fullscreen;
+  $('fs').onclick = () => fullscreen(true);
+  $('fsb').onclick = () => fullscreen(true);
   app.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(+b.dataset.rate));
   $('setA').onclick = setA; $('setB').onclick = setB; $('clrAB').onclick = () => clearAB(false);
   $('auto').onchange = e => { UI.auto = e.target.checked; saveUI(); };
@@ -650,12 +650,12 @@ function setB() { const t = cur.v.currentTime; if (cur.ab.a == null || t <= cur.
 function clearAB(silent) { if (!cur) return; const had = cur.ab.a != null; cur.ab = { a: null, b: null }; showAB(); if (had && !silent) toast('구간 반복 해제'); }
 function showAB() { const { a, b } = cur.ab; $('abi').textContent = a == null ? '' : b == null ? `A ${fmt(a)} → B ?` : `${fmt(a)} ↔ ${fmt(b)} 반복`; $('setA').classList.toggle('on', a != null); $('setB').classList.toggle('on', b != null); }
 function isFS() { return document.body.classList.contains('fs'); }
-function applyFS(on) {
+function applyFS(on, lockIt = true) {
   document.body.classList.toggle('fs', on);
   if ($('fsb')) $('fsb').textContent = on ? '✕' : '⛶';
   if ($('fs')) $('fs').textContent = on ? '✕ 전체화면 끝' : '⛶ 전체화면';
   if (on) {
-    const lock = () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+    const lock = () => { if (!lockIt) return; try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock, lock); else lock();
   } else {
@@ -663,11 +663,18 @@ function applyFS(on) {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 }
-function fullscreen() {
+function fullscreen(lockIt = true) {
   if (isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); return; }
   history.pushState({ course: 1, fs: 1 }, '');
-  applyFS(true);
+  applyFS(true, lockIt);
 }
+// Turning the tablet sideways while a video plays fills the screen; turning it back returns.
+const landMQ = matchMedia('(orientation: landscape)');
+landMQ.addEventListener('change', e => {
+  if (!cur || !cur.v.getAttribute('src')) return;
+  if (e.matches && !cur.v.paused && !isFS()) fullscreen(false);
+  else if (!e.matches && isFS()) fullscreen();
+});
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFS()) { if (history.state && history.state.fs) history.back(); else applyFS(false); } });
 let toastT;
 function toast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
@@ -678,7 +685,7 @@ document.addEventListener('keydown', e => {
   const map = {
     ArrowLeft: () => jump(-1), ArrowRight: () => jump(1), j: () => jump(-1), l: () => jump(1),
     ' ': () => { if (e.target === v) return false; v.paused ? v.play() : v.pause(); }, k: () => { v.paused ? v.play() : v.pause(); },
-    n: () => step(1), p: () => step(-1), a: setA, b: setB, c: () => clearAB(false), m: () => setDone(cur.l, !isDone(cur.l)), f: fullscreen,
+    n: () => step(1), p: () => step(-1), a: setA, b: setB, c: () => clearAB(false), m: () => setDone(cur.l, !isDone(cur.l)), f: () => fullscreen(true),
   };
   if (map[k] && map[k]() !== false) { e.preventDefault(); e.stopPropagation(); }
 }, true);
@@ -688,7 +695,11 @@ let instEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; $('inst').hidden = false; });
 window.addEventListener('appinstalled', () => { $('inst').hidden = true; });
 $('inst').onclick = async () => { if (!instEvt) return; instEvt.prompt(); try { await instEvt.userChoice; } catch (e) {} instEvt = null; $('inst').hidden = true; };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !cur) location.reload(); });
+}
 
 render();
 }
